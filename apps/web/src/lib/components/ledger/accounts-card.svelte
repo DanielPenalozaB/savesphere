@@ -27,9 +27,9 @@
 				<div class="min-w-0 flex-1">
 					<p class="truncate text-label-lg" title={account.name}>{account.name}</p>
 					<div class="flex flex-wrap items-baseline justify-between gap-x-2">
-						<span class="text-body-sm text-on-surface-variant"
-							>{accountKindLabels[account.kind]()}</span
-						>
+						<span class="text-body-sm text-on-surface-variant">
+							{accountKindLabels[account.kind]()}
+						</span>
 						<span
 							class={[
 								'font-display text-title-sm whitespace-nowrap tabular-nums',

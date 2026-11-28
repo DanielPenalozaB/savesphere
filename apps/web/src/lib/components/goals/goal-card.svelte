@@ -58,23 +58,27 @@
 			{#if goal.status !== 'active'}
 				<span
 					class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
-					>{statusLabels[goal.status]()}</span
 				>
+					{statusLabels[goal.status]()}
+				</span>
 			{:else if progress.reached}
 				<span
 					class="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface"
-					><IconCheck class="size-4 text-tertiary" aria-hidden="true" />{m.goals_reached()}</span
 				>
+					<IconCheck class="size-4 text-tertiary" aria-hidden="true" />{m.goals_reached()}
+				</span>
 			{:else if progress.overdue}
 				<span
 					class="rounded-full bg-error-container px-2.5 py-1 text-label-sm text-on-error-container"
-					>{m.goals_overdue()}</span
 				>
+					{m.goals_overdue()}
+				</span>
 			{:else if due}
 				<span
 					class="rounded-full bg-primary-fixed px-2.5 py-1 text-label-sm text-on-primary-fixed-variant"
-					>{m.goals_due({ date: due })}</span
 				>
+					{m.goals_due({ date: due })}
+				</span>
 			{/if}
 		</header>
 		<h3 class="text-title-lg">{goal.name}</h3>
@@ -82,9 +86,9 @@
 			<p class="flex flex-wrap items-baseline justify-between gap-x-2">
 				<span>
 					<span class="text-headline-sm font-display tabular-nums">{money(goal.savedMinor)}</span>
-					<span class="text-body-sm text-on-surface-variant tabular-nums"
-						>{m.goals_of_target({ amount: money(goal.targetMinor) })}</span
-					>
+					<span class="text-body-sm text-on-surface-variant tabular-nums">
+						{m.goals_of_target({ amount: money(goal.targetMinor) })}
+					</span>
 				</span>
 				<span class="text-label-lg text-primary tabular-nums">{percent}</span>
 			</p>
@@ -112,9 +116,9 @@
 		<span class="flex min-w-0 items-center gap-1.5 text-on-surface-variant">
 			{#if goal.status === 'active' && progress.monthlyMinor}
 				<IconTrend class="size-4 shrink-0" aria-hidden="true" />
-				<span class="truncate tabular-nums"
-					>{m.goals_per_month_short({ amount: money(progress.monthlyMinor) })}</span
-				>
+				<span class="truncate tabular-nums">
+					{m.goals_per_month_short({ amount: money(progress.monthlyMinor) })}
+				</span>
 			{:else if !goal.targetDate}
 				<IconCalendar class="size-4 shrink-0" aria-hidden="true" />
 				<span class="truncate">{m.goals_no_date()}</span>
@@ -124,7 +128,8 @@
 			href={resolve('/(app)/goals/[id]', { id: goal.id })}
 			aria-label={m.goals_manage_label({ name: goal.name })}
 			class="shrink-0 rounded-full bg-surface-container-high px-3 py-1.5 text-label-lg text-on-surface transition hover:bg-primary-fixed"
-			>{m.goals_manage()}</a
 		>
+			{m.goals_manage()}
+		</a>
 	</footer>
 </article>

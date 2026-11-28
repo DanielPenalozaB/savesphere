@@ -52,14 +52,16 @@
 				envelope.state === 'over' && 'bg-error text-on-error',
 				envelope.state === 'warning' && 'bg-primary-fixed text-on-primary-fixed-variant',
 				envelope.state === 'ok' && 'bg-surface-container-high text-on-surface-variant'
-			]}>{chip}</span
+			]}
 		>
+			{chip}
+		</span>
 	</header>
 	<p class="flex flex-wrap items-baseline gap-x-1">
 		<span class="text-title-lg font-display tabular-nums">{money(envelope.spentMinor)}</span>
-		<span class="text-body-sm text-on-surface-variant tabular-nums"
-			>{m.budgets_limit_of({ limit: money(envelope.limitMinor) })}</span
-		>
+		<span class="text-body-sm text-on-surface-variant tabular-nums">
+			{m.budgets_limit_of({ limit: money(envelope.limitMinor) })}
+		</span>
 	</p>
 	<div
 		class="h-2 overflow-hidden rounded-full bg-surface-container-highest"
@@ -85,22 +87,22 @@
 		{#if envelope.state === 'warning' && envelope.remainingMinor > 0}
 			<span class="text-on-surface-variant">{m.budgets_state_warning()}</span>
 		{:else if envelope.remainingMinor > 0}
-			<span class="text-on-surface-variant tabular-nums"
-				>{(envelope.onPace ? m.budgets_on_pace : m.budgets_off_pace)({
+			<span class="text-on-surface-variant tabular-nums">
+				{(envelope.onPace ? m.budgets_on_pace : m.budgets_off_pace)({
 					amount: money(perDay)
-				})}</span
-			>
+				})}
+			</span>
 		{:else}
 			<span></span>
 		{/if}
 		{#if envelope.remainingMinor >= 0}
-			<span class="font-medium text-tertiary tabular-nums"
-				>{m.budgets_left({ amount: money(envelope.remainingMinor) })}</span
-			>
+			<span class="font-medium text-tertiary tabular-nums">
+				{m.budgets_left({ amount: money(envelope.remainingMinor) })}
+			</span>
 		{:else}
-			<span class="font-medium text-error tabular-nums"
-				>{m.budgets_over({ amount: money(-envelope.remainingMinor) })}</span
-			>
+			<span class="font-medium text-error tabular-nums">
+				{m.budgets_over({ amount: money(-envelope.remainingMinor) })}
+			</span>
 		{/if}
 	</footer>
 </article>

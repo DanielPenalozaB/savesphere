@@ -82,7 +82,7 @@
 
 <p class="mt-6 text-center text-body-md text-on-surface-variant">
 	{m.auth_have_account()}
-	<a href={resolve('login')} class="font-semibold text-primary hover:underline"
-		>{m.auth_go_sign_in()}</a
-	>
+	<a href={resolve('login')} class="font-semibold text-primary hover:underline">
+		{m.auth_go_sign_in()}
+	</a>
 </p>

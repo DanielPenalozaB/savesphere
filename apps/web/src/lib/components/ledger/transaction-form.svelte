@@ -114,9 +114,9 @@
 	</fieldset>
 
 	<label class="block rounded-3xl bg-surface-container-low px-5 py-4">
-		<span class="text-label-sm tracking-wider text-on-surface-variant uppercase"
-			>{m.tx_amount()}</span
-		>
+		<span class="text-label-sm tracking-wider text-on-surface-variant uppercase">
+			{m.tx_amount()}
+		</span>
 		<span class="mt-1 flex items-baseline gap-2">
 			<span class="font-display text-headline-lg text-primary-container">$</span>
 			<!-- The amount is what people type first; the quick-add dialog focuses it on open. -->
@@ -164,9 +164,9 @@
 					value={initial?.amountReceived ?? ''}
 					class={inputClass}
 				/>
-				<span class="block px-4 text-body-sm text-on-surface-variant"
-					>{m.tx_amount_received_hint()}</span
-				>
+				<span class="block px-4 text-body-sm text-on-surface-variant">
+					{m.tx_amount_received_hint()}
+				</span>
 			</label>
 		{/if}
 	{:else}
@@ -232,15 +232,17 @@
 				type="button"
 				onclick={oncancel}
 				class="rounded-full px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
-				>{m.tx_cancel()}</button
 			>
+				{m.tx_cancel()}
+			</button>
 		{/if}
 		<button
 			type="submit"
 			disabled={busy}
 			aria-busy={busy}
 			class="inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
-			>{#if busy}<Spinner />{/if}{m.tx_save()}</button
 		>
+			{#if busy}<Spinner />{/if}{m.tx_save()}
+		</button>
 	</div>
 </form>
