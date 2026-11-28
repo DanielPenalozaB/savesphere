@@ -23,9 +23,9 @@
 	{:else}
 		<div class="mt-4 flex flex-wrap justify-between gap-x-4 text-label-md tabular-nums">
 			<span>{m.balance_assets({ amount: money(sheet.assetsMinor) })}</span>
-			<span class="text-error"
-				>{m.balance_liabilities({ amount: money(sheet.liabilitiesMinor) })}</span
-			>
+			<span class="text-error">
+				{m.balance_liabilities({ amount: money(sheet.liabilitiesMinor) })}
+			</span>
 		</div>
 		<div class="mt-2 flex h-3 overflow-hidden rounded-full bg-error-container" aria-hidden="true">
 			<div class="h-full rounded-full bg-primary-container" style:width="{assetsShare}%"></div>
@@ -48,14 +48,14 @@
 						</span>
 						<span class="min-w-0">
 							<span class="block truncate text-label-lg">{account.name}</span>
-							<span class="block text-body-sm text-on-surface-variant"
-								>{accountKindLabels[account.kind]()}</span
-							>
+							<span class="block text-body-sm text-on-surface-variant">
+								{accountKindLabels[account.kind]()}
+							</span>
 						</span>
 					</span>
-					<span class={['shrink-0 text-label-lg tabular-nums', owed && 'text-error']}
-						>{money(account.balanceMinor)}</span
-					>
+					<span class={['shrink-0 text-label-lg tabular-nums', owed && 'text-error']}>
+						{money(account.balanceMinor)}
+					</span>
 				</li>
 			{/each}
 		</ul>

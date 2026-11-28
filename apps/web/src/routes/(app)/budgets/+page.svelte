@@ -101,8 +101,9 @@
 		<a
 			href={resolve('budgets/edit')}
 			class="rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105"
-			>{m.budgets_create()}</a
 		>
+			{m.budgets_create()}
+		</a>
 	</section>
 {:else}
 	<div class="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
@@ -129,12 +130,12 @@
 				{m.budgets_kpi_cycle()}
 			</h3>
 			<p class="flex items-baseline gap-2">
-				<span class="font-display text-headline-md md:text-headline-lg"
-					>{m.budgets_kpi_day({ day: progress.day })}</span
-				>
-				<span class="text-body-sm text-inverse-on-surface/70"
-					>{m.budgets_kpi_of_days({ days: progress.days })}</span
-				>
+				<span class="font-display text-headline-md md:text-headline-lg">
+					{m.budgets_kpi_day({ day: progress.day })}
+				</span>
+				<span class="text-body-sm text-inverse-on-surface/70">
+					{m.budgets_kpi_of_days({ days: progress.days })}
+				</span>
 			</p>
 			<div class="h-2 overflow-hidden rounded-full bg-white/15">
 				<div
@@ -164,8 +165,9 @@
 										{meta.title()}
 										<span
 											class="rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm text-on-primary-fixed-variant"
-											>{m.budgets_bucket_target({ percent: BUCKET_TARGET_PCT[bucket] })}</span
 										>
+											{m.budgets_bucket_target({ percent: BUCKET_TARGET_PCT[bucket] })}
+										</span>
 									</h2>
 									<p class="text-body-sm text-on-surface-variant">{meta.intro()}</p>
 								</div>
@@ -225,8 +227,9 @@
 						<span class="font-display text-headline-lg tabular-nums">{score}%</span>
 						<span
 							class="max-w-[6.5rem] text-[0.625rem] leading-tight text-on-surface-variant uppercase"
-							>{m.budgets_health_score()}</span
 						>
+							{m.budgets_health_score()}
+						</span>
 					</p>
 				</div>
 				<dl class="mt-4 grid grid-cols-2 gap-2">
@@ -266,15 +269,15 @@
 								<span class="truncate text-label-lg">{bucketMeta[bucket].short()}</span>
 							</span>
 							<span class="text-right">
-								<span class="block text-label-lg tabular-nums"
-									>{money(buckets[bucket].limitMinor)}</span
-								>
-								<span class="block text-body-sm text-on-surface-variant tabular-nums"
-									>{m.budgets_distribution_row({
+								<span class="block text-label-lg tabular-nums">
+									{money(buckets[bucket].limitMinor)}
+								</span>
+								<span class="block text-body-sm text-on-surface-variant tabular-nums">
+									{m.budgets_distribution_row({
 										target: BUCKET_TARGET_PCT[bucket],
 										actual: Math.round(permille(buckets[bucket].limitMinor, totalLimit) / 10)
-									})}</span
-								>
+									})}
+								</span>
 							</span>
 						</li>
 					{/each}

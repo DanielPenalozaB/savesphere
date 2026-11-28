@@ -94,6 +94,7 @@
 		disabled={busy}
 		aria-busy={busy}
 		class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60 sm:w-auto"
-		>{#if busy}<Spinner />{/if}{m.account_save()}</button
 	>
+		{#if busy}<Spinner />{/if}{m.account_save()}
+	</button>
 </form>

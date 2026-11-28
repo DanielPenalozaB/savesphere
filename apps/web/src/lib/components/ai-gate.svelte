@@ -46,9 +46,9 @@
 				class="mt-2 rounded-xl bg-primary-fixed p-3 text-body-md text-on-primary-fixed-variant"
 			>
 				<p>{reasons[ai.reason ?? 'not_configured']()}</p>
-				<a href={resolve('settings/ai')} class="mt-1 inline-block font-medium underline"
-					>{m.ai_locked_cta()}</a
-				>
+				<a href={resolve('settings/ai')} class="mt-1 inline-block font-medium underline">
+					{m.ai_locked_cta()}
+				</a>
 			</div>
 		{/if}
 	</div>

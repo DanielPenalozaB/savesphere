@@ -134,11 +134,11 @@
 					class="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-on-primary-fixed-variant"
 				>
 					<span class="size-1.5 rounded-full bg-primary-container"></span>
-					<span class="first-letter:uppercase"
-						>{m.home_month_chip({
+					<span class="first-letter:uppercase">
+						{m.home_month_chip({
 							month: monthLabel(data.month.year, data.month.month, data.locale)
-						})}</span
-					>
+						})}
+					</span>
 				</span>
 				<span class="text-on-surface-variant">• {m.home_currency_chip({ currency: base })}</span>
 			</p>
@@ -220,8 +220,9 @@
 				{#if week}
 					<span
 						class="shrink-0 rounded-full bg-surface-container-low px-3 py-1 text-label-md text-on-surface-variant"
-						>{m.home_week_of({ week: week.week, weeks: week.weeks })}</span
 					>
+						{m.home_week_of({ week: week.week, weeks: week.weeks })}
+					</span>
 				{/if}
 			</header>
 			<dl class="space-y-4">
@@ -246,9 +247,9 @@
 			<div class="mt-6">
 				<div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-label-sm uppercase">
 					<span class="tracking-wider text-on-surface-variant">{m.home_rhythm()}</span>
-					<span class="text-primary normal-case"
-						>{m.home_daily_average({ amount: money(dailyAverage) })}</span
-					>
+					<span class="text-primary normal-case">
+						{m.home_daily_average({ amount: money(dailyAverage) })}
+					</span>
 				</div>
 				<!-- The design's dot matrix: up to three dots per weekday, by share of spending. -->
 				<div
@@ -290,8 +291,9 @@
 				<a
 					href={resolve('activity')}
 					class="inline-flex shrink-0 items-center text-label-lg text-primary hover:underline"
-					>{m.home_view_all()}<IconArrow class="size-5" aria-hidden="true" /></a
 				>
+					{m.home_view_all()}<IconArrow class="size-5" aria-hidden="true" />
+				</a>
 			</header>
 			{#if recent.length === 0}
 				<p class="py-8 text-center text-on-surface-variant">{m.home_recent_empty()}</p>

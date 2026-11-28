@@ -29,9 +29,9 @@
 			error={form?.error}
 		/>
 		<p class="mt-4 text-center">
-			<a href={resolve('activity')} class="text-label-lg text-primary hover:underline"
-				>{m.tx_cancel()}</a
-			>
+			<a href={resolve('activity')} class="text-label-lg text-primary hover:underline">
+				{m.tx_cancel()}
+			</a>
 		</p>
 	{/if}
 </div>

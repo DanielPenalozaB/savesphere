@@ -99,15 +99,16 @@
 		<h1 class="text-headline-lg md:text-headline-xl">{goal.name}</h1>
 		<span
 			class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
-			>{statusLabels[goal.status]()}</span
 		>
+			{statusLabels[goal.status]()}
+		</span>
 	</div>
 	<p class="mt-4 flex flex-wrap items-baseline justify-between gap-x-3">
 		<span>
 			<span class="font-display text-headline-lg tabular-nums">{money(goal.savedMinor)}</span>
-			<span class="text-body-md text-on-surface-variant tabular-nums"
-				>{m.goals_of_target({ amount: money(goal.targetMinor) })}</span
-			>
+			<span class="text-body-md text-on-surface-variant tabular-nums">
+				{m.goals_of_target({ amount: money(goal.targetMinor) })}
+			</span>
 		</span>
 		<span class="text-title-lg text-primary tabular-nums">{percent}</span>
 	</p>
@@ -177,8 +178,9 @@
 				disabled={busy !== null}
 				aria-busy={busy === 'money'}
 				class={primaryButton}
-				>{#if busy === 'money'}<Spinner />{/if}{m.goal_detail_save_money()}</button
 			>
+				{#if busy === 'money'}<Spinner />{/if}{m.goal_detail_save_money()}
+			</button>
 		</form>
 	</section>
 
@@ -221,8 +223,9 @@
 					disabled={busy !== null}
 					aria-busy={busy === 'update'}
 					class={primaryButton}
-					>{#if busy === 'update'}<Spinner />{/if}{m.goal_detail_save()}</button
 				>
+					{#if busy === 'update'}<Spinner />{/if}{m.goal_detail_save()}
+				</button>
 			</form>
 		</section>
 
@@ -245,8 +248,10 @@
 							to === 'abandoned'
 								? 'text-error hover:bg-error-container/50'
 								: 'bg-surface-container-high text-on-surface hover:bg-primary-fixed'
-						]}>{label()}</button
+						]}
 					>
+						{label()}
+					</button>
 				{/each}
 			</form>
 		</section>

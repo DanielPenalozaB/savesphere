@@ -58,7 +58,7 @@
 
 <p class="mt-6 text-center text-body-md text-on-surface-variant">
 	{m.auth_no_account()}
-	<a href={resolve('signup')} class="font-semibold text-primary hover:underline"
-		>{m.auth_go_sign_up()}</a
-	>
+	<a href={resolve('signup')} class="font-semibold text-primary hover:underline">
+		{m.auth_go_sign_up()}
+	</a>
 </p>

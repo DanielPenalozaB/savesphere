@@ -191,9 +191,9 @@
 				<th class="py-3 font-semibold">{m.activity_col_category()}</th>
 				<th class="py-3 font-semibold">{m.activity_col_account()}</th>
 				<th class="py-3 text-right font-semibold">{m.activity_col_amount()}</th>
-				{#if deletable}<th class="w-14 py-3"
-						><span class="sr-only">{m.activity_col_action()}</span></th
-					>{/if}
+				{#if deletable}<th class="w-14 py-3">
+						<span class="sr-only">{m.activity_col_action()}</span>
+					</th>{/if}
 			</tr>
 		</thead>
 		<tbody>

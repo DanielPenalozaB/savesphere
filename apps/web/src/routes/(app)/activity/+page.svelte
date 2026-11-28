@@ -117,8 +117,9 @@
 			</h2>
 			<span
 				class="ml-1 rounded-full bg-surface-container-low px-2.5 py-0.5 text-label-md whitespace-nowrap text-on-surface-variant"
-				>{plural(totals.count, m.activity_month_count_one, m.activity_month_count)}</span
 			>
+				{plural(totals.count, m.activity_month_count_one, m.activity_month_count)}
+			</span>
 			{#if !data.isCurrentMonth}
 				<a
 					href={activityHref({ month: formatMonthParam(shiftMonth(data.month, 1)), cursor: null })}
@@ -144,8 +145,10 @@
 						active
 							? 'bg-primary-container text-on-primary'
 							: 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-					]}>{kind.label()}</a
+					]}
 				>
+					{kind.label()}
+				</a>
 			{/each}
 			{#if data.accounts.length > 1}
 				<form method="GET" class="contents">
@@ -188,15 +191,17 @@
 	{#if data.page.nextCursor || !data.isFirstPage}
 		<nav class="mt-4 flex justify-between border-t border-surface-container pt-4">
 			{#if !data.isFirstPage}
-				<a href={activityHref({ cursor: null })} class="text-label-lg text-primary hover:underline"
-					>{m.activity_newest()}</a
-				>
+				<a href={activityHref({ cursor: null })} class="text-label-lg text-primary hover:underline">
+					{m.activity_newest()}
+				</a>
 			{:else}<span></span>{/if}
 			{#if data.page.nextCursor}
 				<a
 					href={activityHref({ cursor: data.page.nextCursor })}
-					class="text-label-lg text-primary hover:underline">{m.activity_older()}</a
+					class="text-label-lg text-primary hover:underline"
 				>
+					{m.activity_older()}
+				</a>
 			{/if}
 		</nav>
 	{/if}

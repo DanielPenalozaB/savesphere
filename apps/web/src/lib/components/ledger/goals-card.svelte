@@ -37,8 +37,9 @@
 			<a
 				href={resolve('goals/new')}
 				class="rounded-full bg-primary-fixed px-4 py-2 text-label-lg text-on-primary-fixed-variant transition hover:brightness-95"
-				>{m.goal_save()}</a
 			>
+				{m.goal_save()}
+			</a>
 		</div>
 	{:else}
 		<ul class="space-y-4">
@@ -72,8 +73,10 @@
 							text-anchor="middle"
 							dominant-baseline="central"
 							transform="rotate(90 24 24)"
-							class="fill-on-surface text-[10px] font-bold">{value}%</text
+							class="fill-on-surface text-[10px] font-bold"
 						>
+							{value}%
+						</text>
 					</svg>
 					<div class="min-w-0">
 						<p class="truncate text-label-lg">{goal.name}</p>

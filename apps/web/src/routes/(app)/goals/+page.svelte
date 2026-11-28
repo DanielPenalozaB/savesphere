@@ -77,8 +77,9 @@
 		<h2 id="active-goals" class="text-headline-md">{m.goals_active_heading()}</h2>
 		<span
 			class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
-			>{plural(active.length, m.goals_kpi_active_one, m.goals_kpi_active)}</span
 		>
+			{plural(active.length, m.goals_kpi_active_one, m.goals_kpi_active)}
+		</span>
 	</header>
 	<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
 		{#each active as { goal, progress } (goal.id)}
