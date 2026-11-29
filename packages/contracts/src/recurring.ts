@@ -50,7 +50,9 @@ export const createRecurringSchema = z
 		startsOn: isoDate,
 		/** Last possible date, e.g. when diapers stop. */
 		endsOn: isoDate.optional(),
-		websiteUrl: z.url().max(300).optional()
+		websiteUrl: z.url().max(300).optional(),
+		/** Record it on its date without asking (from today on); otherwise it waits in "Pending". */
+		autoPost: z.boolean().default(false)
 	})
 	.refine(datesInOrder, { message: 'endsOn must not be before startsOn', path: ['endsOn'] });
 export type CreateRecurringInput = z.infer<typeof createRecurringSchema>;
@@ -66,7 +68,8 @@ export const updateRecurringSchema = z
 		endsOn: isoDate.nullable(),
 		websiteUrl: z.url().max(300).nullable(),
 		/** A paused item is left out of totals and projections until resumed. */
-		paused: z.boolean()
+		paused: z.boolean(),
+		autoPost: z.boolean()
 	})
 	.partial()
 	.refine((value) => Object.keys(value).length > 0, { message: 'Nothing to update' })
@@ -91,6 +94,9 @@ export const recurringItemSchema = z.object({
 	startsOn: isoDate,
 	endsOn: isoDate.nullable(),
 	paused: z.boolean(),
+	/** Recorded on its date by the scheduler, from `autoPostFrom` on. */
+	autoPost: z.boolean(),
+	autoPostFrom: isoDate.nullable(),
 	/** In the built-in "Subscriptions" category. */
 	isSubscription: z.boolean(),
 	websiteUrl: z.string().nullable(),
@@ -101,3 +107,65 @@ export const recurringItemSchema = z.object({
 	createdAt: isoDateTime
 });
 export type RecurringItem = z.infer<typeof recurringItemSchema>;
+
+export const dueRecurringQuerySchema = z.object({
+	/** The user's today: dates up to it are due. Defaults to today in UTC. */
+	today: isoDate.optional()
+});
+export type DueRecurringQuery = z.infer<typeof dueRecurringQuerySchema>;
+
+/**
+ * A date a recurring item fell on that hasn't been recorded or skipped yet. Only dates since the
+ * item was created (and at most 90 days back) are listed: older ones were recorded by hand.
+ */
+export const dueRecurringSchema = z.object({
+	recurringId: id,
+	dueOn: isoDate,
+	kind: recurringKind,
+	description: z.string(),
+	amountMinor: z.number().int(),
+	currency: currencyCode,
+	accountId: id,
+	categoryId: id,
+	isSubscription: z.boolean()
+});
+export type DueRecurring = z.infer<typeof dueRecurringSchema>;
+
+/**
+ * Deals with one due date: `post` records it as a movement (amount and account can differ from
+ * the item's, e.g. a utility bill), `skip` drops it (a month that wasn't paid).
+ */
+export const handleOccurrenceSchema = z.discriminatedUnion('action', [
+	z.object({
+		action: z.literal('post'),
+		dueOn: isoDate,
+		amountMinor: positiveAmountMinor.optional(),
+		accountId: id.optional(),
+		/** When it was actually paid; defaults to noon UTC on the due date. */
+		occurredAt: isoDateTime.optional()
+	}),
+	z.object({ action: z.literal('skip'), dueOn: isoDate })
+]);
+export type HandleOccurrenceInput = z.infer<typeof handleOccurrenceSchema>;
+
+export const occurrenceSchema = z.object({
+	recurringId: id,
+	dueOn: isoDate,
+	status: z.enum(['posted', 'skipped']),
+	/** The movement recorded for it, when posted. */
+	transactionId: id.nullable()
+});
+export type Occurrence = z.infer<typeof occurrenceSchema>;
+
+export const recentAutomaticQuerySchema = z.object({
+	/** Records made on or after this date. */
+	since: isoDate
+});
+export type RecentAutomaticQuery = z.infer<typeof recentAutomaticQuerySchema>;
+
+/** A due date the scheduler recorded on its own, for the "recorded automatically" note. */
+export const automaticRecordSchema = dueRecurringSchema.extend({
+	transactionId: id,
+	recordedAt: isoDateTime
+});
+export type AutomaticRecord = z.infer<typeof automaticRecordSchema>;

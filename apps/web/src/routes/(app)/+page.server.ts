@@ -1,7 +1,8 @@
 import type { TransactionPage, TransactionSummary } from '@savesphere/contracts';
 import { monthRange, shiftMonth, zonedDate, zonedYearMonth } from '#lib/dates.ts';
 import { serverApi } from '#lib/server/api.ts';
-import type { PageServerLoad } from './$types';
+import { dueActions, loadDue } from '#lib/server/due-actions.ts';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const { settings, accounts } = await event.parent();
@@ -12,7 +13,9 @@ export const load: PageServerLoad = async (event) => {
 			summary: null,
 			previous: null,
 			monthExpenses: [],
-			recent: []
+			recent: [],
+			due: [],
+			recorded: []
 		};
 
 	const tz = settings.timezone;
@@ -27,20 +30,26 @@ export const load: PageServerLoad = async (event) => {
 		// The weekday rhythm and top category are estimates from the latest 100 expenses.
 		limit: '100'
 	});
-	const [summary, previous, monthExpenses, recent] = await Promise.all([
+	const today = zonedDate(new Date(), tz);
+	const [summary, previous, monthExpenses, recent, { due, recorded }] = await Promise.all([
 		api.get<TransactionSummary>(`/transactions/summary?${new URLSearchParams(range)}`),
 		api.get<TransactionSummary>(
 			`/transactions/summary?${new URLSearchParams(monthRange(previousMonth.year, previousMonth.month, tz))}`
 		),
 		api.get<TransactionPage>(`/transactions?${expensesQuery}`),
-		api.get<TransactionPage>('/transactions?limit=5')
+		api.get<TransactionPage>('/transactions?limit=5'),
+		loadDue(event, today)
 	]);
 	return {
 		month,
-		today: zonedDate(new Date(), tz),
+		today,
 		summary,
 		previous,
 		monthExpenses: monthExpenses.items,
-		recent: recent.items
+		recent: recent.items,
+		due,
+		recorded
 	};
 };
+
+export const actions: Actions = dueActions;

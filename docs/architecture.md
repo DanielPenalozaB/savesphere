@@ -130,7 +130,15 @@ with a balance adjustment. Recurring items (fixed income and expenses, and subsc
 flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
 weekly, monthly, or specific months a year; missing days fall on the month's last day). The
 Subscriptions page shows their monthly and yearly cost, the share of recurring income they take,
-the next 15 days and the cost per paying account. Nothing is posted automatically yet.
+the next 15 days and the cost per paying account. Each date an item falls on is due until it's
+recorded as a movement or skipped (`recurring_occurrences`, one row per item and date, so nothing
+is recorded twice; deleting the movement makes the date pending again). The "Pendientes" card on
+the Panel and Subscriptions lists due dates since the item was created (90 days at most) and
+records them with an editable amount, account and date. Items marked automatic (`auto_post`) are
+recorded at their usual amount by `RecurringScheduler`, a timer inside the API
+(`RECURRING_SCHEDULER_MINUTES`, default 15, 0 = off) that runs each user in their own time zone
+under a Postgres advisory lock; asking for due dates records them first too. Only dates from
+`auto_post_from` (the day it was turned on) are automatic: older pending dates wait for the user.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
-goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), the cash-flow projection, posting recurring items (scheduler), insights and reports (BullMQ
+goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), the cash-flow projection, insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.

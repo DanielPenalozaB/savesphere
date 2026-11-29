@@ -20,6 +20,7 @@ import {
 	accountKind,
 	categoryKind,
 	chargeKind,
+	occurrenceStatus,
 	subscriptionStatus,
 	transactionKind,
 	transactionSource
@@ -209,8 +210,10 @@ export const recurringRules = pgTable(
 		endsOn: date('ends_on'),
 		/** Scheduling cache derived from rrule (deliberate denormalization). */
 		nextRunOn: date('next_run_on'),
-		/** false = remind only, do not create the transaction automatically. */
-		autoPost: boolean('auto_post').notNull().default(true),
+		/** true = recorded on its date by the scheduler; false = waits in "Pending" for the user. */
+		autoPost: boolean('auto_post').notNull().default(false),
+		/** Day automatic recording was turned on: earlier due dates still wait for the user. */
+		autoPostFrom: date('auto_post_from'),
 		pausedAt: timestamptz('paused_at'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt()
@@ -322,6 +325,43 @@ export const transactions = pgTable(
 		index('transactions_user_category_idx')
 			.on(t.userId, t.categoryId, t.occurredAt)
 			.where(sql`${t.deletedAt} IS NULL`)
+	]
+);
+
+/**
+ * Due dates of recurring items that were dealt with: recorded as a movement or skipped. Each
+ * date is handled once, so nothing is recorded twice. A recorded date whose movement was later
+ * deleted counts as pending again.
+ */
+export const recurringOccurrences = pgTable(
+	'recurring_occurrences',
+	{
+		id: pk(),
+		userId: userId(),
+		recurringRuleId: uuid('recurring_rule_id').notNull(),
+		dueOn: date('due_on').notNull(),
+		status: occurrenceStatus('status').notNull(),
+		transactionId: uuid('transaction_id'),
+		/** Recorded by the scheduler rather than by the user. */
+		automatic: boolean('automatic').notNull().default(false),
+		createdAt: createdAt()
+	},
+	(t) => [
+		unique('recurring_occurrences_rule_due_key').on(t.userId, t.recurringRuleId, t.dueOn),
+		foreignKey({
+			name: 'recurring_occurrences_rule_fk',
+			columns: [t.userId, t.recurringRuleId],
+			foreignColumns: [recurringRules.userId, recurringRules.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'recurring_occurrences_transaction_fk',
+			columns: [t.userId, t.transactionId],
+			foreignColumns: [transactions.userId, transactions.id]
+		}),
+		check(
+			'recurring_occurrences_shape_check',
+			sql`(${t.status} = 'posted') = (${t.transactionId} IS NOT NULL)`
+		)
 	]
 );
 

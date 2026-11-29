@@ -1,3 +1,6 @@
+import { recurringRules } from '@savesphere/db';
+import { eq } from 'drizzle-orm';
+import { RecurringScheduler } from '../src/recurring/recurring.scheduler.js';
 import { createTestApp, signUp, type TestApp } from './helpers/app.js';
 
 type Agent = Awaited<ReturnType<typeof signUp>>['agent'];
@@ -209,5 +212,189 @@ describe('recurring items', () => {
 				startsOn: '2026-01-05'
 			})
 			.expect(422);
+	});
+
+	describe('due dates', () => {
+		const today = new Date().toISOString().slice(0, 10);
+		const addDays = (date: string, days: number) =>
+			new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+		const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+
+		async function weeklyItem(agent: Agent) {
+			const ids = await setup(agent);
+			const item = await agent
+				.post('/api/recurring')
+				.send({
+					kind: 'expense',
+					description: 'Gym',
+					amountMinor: 9_000_000,
+					accountId: ids.accountId,
+					categoryId: ids.expense,
+					cadence: { frequency: 'weekly', weekday },
+					startsOn: today
+				})
+				.expect(201);
+			return { ...ids, id: item.body.data.id as string };
+		}
+		const due = async (agent: Agent, on: string) =>
+			(await agent.get(`/api/recurring/due?today=${on}`).expect(200)).body.data as {
+				recurringId: string;
+				dueOn: string;
+				amountMinor: number;
+			}[];
+
+		it('lists the dates since the item was created, up to today', async () => {
+			const { agent } = await signUp(t.app);
+			const { id } = await weeklyItem(agent);
+			expect((await due(agent, addDays(today, 14))).map((d) => d.dueOn)).toEqual([
+				today,
+				addDays(today, 7),
+				addDays(today, 14)
+			]);
+			expect((await due(agent, addDays(today, 14)))[0]).toMatchObject({
+				recurringId: id,
+				amountMinor: 9_000_000
+			});
+			expect(await due(agent, addDays(today, -1))).toEqual([]);
+		});
+
+		it('records a date as a movement, skips another, and never handles one twice', async () => {
+			const { agent } = await signUp(t.app);
+			const { id, accountId } = await weeklyItem(agent);
+
+			const posted = await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'post', dueOn: today, amountMinor: 9_500_000 })
+				.expect(201);
+			expect(posted.body.data).toMatchObject({ status: 'posted', dueOn: today });
+			const movement = await agent
+				.get(`/api/transactions/${posted.body.data.transactionId}`)
+				.expect(200);
+			expect(movement.body.data).toMatchObject({ kind: 'expense', source: 'recurring' });
+			expect(movement.body.data.entries).toEqual([
+				expect.objectContaining({ accountId, amountMinor: -9_500_000 })
+			]);
+
+			await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'skip', dueOn: addDays(today, 7) })
+				.expect(201);
+			expect((await due(agent, addDays(today, 14))).map((d) => d.dueOn)).toEqual([
+				addDays(today, 14)
+			]);
+
+			await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'post', dueOn: today })
+				.expect(409);
+			await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'skip', dueOn: addDays(today, 1) })
+				.expect(422);
+		});
+
+		it('makes a date pending again when its movement is deleted', async () => {
+			const { agent } = await signUp(t.app);
+			const { id } = await weeklyItem(agent);
+			const posted = await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'post', dueOn: today })
+				.expect(201);
+			expect(await due(agent, today)).toEqual([]);
+
+			await agent.delete(`/api/transactions/${posted.body.data.transactionId}`).expect(200);
+			expect((await due(agent, today)).map((d) => d.dueOn)).toEqual([today]);
+			await agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'post', dueOn: today })
+				.expect(201);
+		});
+
+		it('leaves paused items and other users out', async () => {
+			const { agent } = await signUp(t.app);
+			const { id } = await weeklyItem(agent);
+			await agent.patch(`/api/recurring/${id}`).send({ paused: true }).expect(200);
+			expect(await due(agent, today)).toEqual([]);
+
+			const other = await signUp(t.app);
+			await other.agent
+				.post(`/api/recurring/${id}/occurrences`)
+				.send({ action: 'skip', dueOn: today })
+				.expect(404);
+		});
+	});
+
+	describe('automatic recording', () => {
+		const today = new Date().toISOString().slice(0, 10);
+		const addDays = (date: string, days: number) =>
+			new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+		const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+
+		async function item(agent: Agent, autoPost: boolean) {
+			const ids = await setup(agent);
+			const res = await agent
+				.post('/api/recurring')
+				.send({
+					kind: 'income',
+					description: 'Salary',
+					amountMinor: 450_000_000,
+					accountId: ids.accountId,
+					categoryId: ids.income,
+					cadence: { frequency: 'weekly', weekday },
+					startsOn: today,
+					autoPost
+				})
+				.expect(201);
+			return res.body.data as { id: string; autoPost: boolean; autoPostFrom: string | null };
+		}
+
+		it('records automatic items on their dates, so none of them waits in pending', async () => {
+			const { agent } = await signUp(t.app);
+			const salary = await item(agent, true);
+			expect(salary).toMatchObject({ autoPost: true, autoPostFrom: today });
+
+			const due = await agent.get(`/api/recurring/due?today=${addDays(today, 7)}`).expect(200);
+			expect(due.body.data).toEqual([]);
+			const recent = await agent.get(`/api/recurring/recent-automatic?since=${today}`).expect(200);
+			expect(recent.body.data.map((r: { dueOn: string }) => r.dueOn)).toEqual([
+				addDays(today, 7),
+				today
+			]);
+			const movement = await agent
+				.get(`/api/transactions/${recent.body.data[0].transactionId}`)
+				.expect(200);
+			expect(movement.body.data).toMatchObject({ kind: 'income', source: 'recurring' });
+		});
+
+		it('leaves dates before it was turned on for the user', async () => {
+			const { agent } = await signUp(t.app);
+			const { id } = await item(agent, false);
+			await agent.patch(`/api/recurring/${id}`).send({ autoPost: true }).expect(200);
+			// As if it had been turned on a week after the first date.
+			await t.db.db
+				.update(recurringRules)
+				.set({ autoPostFrom: addDays(today, 7) })
+				.where(eq(recurringRules.id, id));
+
+			const due = await agent.get(`/api/recurring/due?today=${addDays(today, 14)}`).expect(200);
+			expect(due.body.data.map((d: { dueOn: string }) => d.dueOn)).toEqual([today]);
+
+			await agent.patch(`/api/recurring/${id}`).send({ autoPost: false }).expect(200);
+			const off = await agent.get(`/api/recurring/${id}`).expect(200);
+			expect(off.body.data).toMatchObject({ autoPost: false, autoPostFrom: null });
+		});
+
+		it("runs as a scheduled pass in each user's time zone", async () => {
+			const { agent } = await signUp(t.app);
+			await item(agent, true);
+			await t.app.get(RecurringScheduler).run(new Date(`${addDays(today, 7)}T15:00:00Z`));
+			const recent = await agent.get(`/api/recurring/recent-automatic?since=${today}`).expect(200);
+			expect(recent.body.data).toHaveLength(2);
+			// A second pass finds nothing left to record for this user.
+			await t.app.get(RecurringScheduler).run(new Date(`${addDays(today, 7)}T15:00:00Z`));
+			expect(
+				(await agent.get(`/api/recurring/recent-automatic?since=${today}`).expect(200)).body.data
+			).toHaveLength(2);
+		});
 	});
 });

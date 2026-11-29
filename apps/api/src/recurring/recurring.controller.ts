@@ -12,6 +12,15 @@ import {
 } from '@nestjs/common';
 import {
 	createRecurringSchema,
+	dueRecurringQuerySchema,
+	handleOccurrenceSchema,
+	recentAutomaticQuerySchema,
+	type AutomaticRecord,
+	type RecentAutomaticQuery,
+	type DueRecurring,
+	type DueRecurringQuery,
+	type HandleOccurrenceInput,
+	type Occurrence,
 	listRecurringQuerySchema,
 	updateRecurringSchema,
 	type CreateRecurringInput,
@@ -33,6 +42,33 @@ export class RecurringController {
 		@Query(new ZodValidationPipe(listRecurringQuerySchema)) query: ListRecurringQuery
 	): Promise<RecurringItem[]> {
 		return this.recurring.list(user.id, query.today);
+	}
+
+	/** Due dates not recorded or skipped yet. Declared before ':id' so "due" isn't read as an id. */
+	@Get('due')
+	due(
+		@CurrentUser() user: AuthUser,
+		@Query(new ZodValidationPipe(dueRecurringQuerySchema)) query: DueRecurringQuery
+	): Promise<DueRecurring[]> {
+		return this.recurring.due(user.id, query.today);
+	}
+
+	/** Dates recorded automatically since a day, for the "recorded automatically" note. */
+	@Get('recent-automatic')
+	recentAutomatic(
+		@CurrentUser() user: AuthUser,
+		@Query(new ZodValidationPipe(recentAutomaticQuerySchema)) query: RecentAutomaticQuery
+	): Promise<AutomaticRecord[]> {
+		return this.recurring.recentAutomatic(user.id, query.since);
+	}
+
+	@Post(':id/occurrences')
+	handle(
+		@CurrentUser() user: AuthUser,
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body(new ZodValidationPipe(handleOccurrenceSchema)) body: HandleOccurrenceInput
+	): Promise<Occurrence> {
+		return this.recurring.handle(user.id, id, body);
 	}
 
 	@Get(':id')

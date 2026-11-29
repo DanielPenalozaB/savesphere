@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { RecurringItem } from '@savesphere/contracts';
 	import IconAdd from '~icons/material-symbols/add';
+	import IconAuto from '~icons/material-symbols/autorenew';
 	import IconCalendar from '~icons/material-symbols/calendar-month-outline';
 	import IconDelete from '~icons/material-symbols/delete-outline';
 	import IconEdit from '~icons/material-symbols/edit-outline';
@@ -13,6 +14,8 @@
 	import IconWallet from '~icons/material-symbols/account-balance-wallet-outline';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import DueCard from '#lib/components/recurring/due-card.svelte';
+	import Tooltip from '#lib/components/ui/tooltip.svelte';
 	import KpiCard from '#lib/components/ledger/kpi-card.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import { formatMoney } from '#lib/money.ts';
@@ -21,7 +24,7 @@
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { PageProps, SubmitFunction } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	type Filter = 'all' | 'subscriptions' | 'bills' | 'income';
 	let filter = $state<Filter>('all');
@@ -30,6 +33,30 @@
 	const currency = $derived(data.settings.baseCurrency);
 	const totals = $derived(recurringTotals(data.items, currency));
 	const soon = $derived(upcoming(data.items, data.today, 15));
+	/**
+	 * What leaves each account in the next days, largest first. The first is the main account:
+	 * rows only name an account when it's another one, so the same name isn't on every row.
+	 */
+	const soonByAccount = $derived(
+		Object.entries(
+			soon.reduce<Record<string, number>>((sums, { item }) => {
+				if (item.kind === 'expense' && item.currency === currency) {
+					sums[item.accountId] = (sums[item.accountId] ?? 0) + item.amountMinor;
+				}
+				return sums;
+			}, {})
+		).sort((a, b) => b[1] - a[1])
+	);
+	const mainAccount = $derived(soonByAccount[0]?.[0] ?? null);
+	/** Upcoming dates grouped by day, for the timeline. */
+	const soonByDay = $derived(
+		soon.reduce<{ date: string; entries: RecurringItem[] }[]>((days, { item, date }) => {
+			const last = days.at(-1);
+			if (last?.date === date) last.entries.push(item);
+			else days.push({ date, entries: [item] });
+			return days;
+		}, [])
+	);
 	const soonOut = $derived(
 		soon
 			.filter(({ item }) => item.kind === 'expense' && item.currency === currency)
@@ -84,6 +111,13 @@
 			month: 'short',
 			timeZone: 'UTC'
 		}).format(new Date(`${date}T00:00:00Z`));
+	/** "29" and "nov" for the timeline (no trailing dot: "dic." → "dic"). */
+	const dayParts = (date: string) => {
+		const at = new Date(`${date}T00:00:00Z`);
+		const part = (options: Intl.DateTimeFormatOptions) =>
+			new Intl.DateTimeFormat(data.locale, { ...options, timeZone: 'UTC' }).format(at);
+		return { day: part({ day: 'numeric' }), month: part({ month: 'short' }).replace(/\.$/, '') };
+	};
 	const percent = (permille: number) =>
 		new Intl.NumberFormat(data.locale, { style: 'percent', maximumFractionDigits: 0 }).format(
 			permille / 1000
@@ -139,6 +173,19 @@
 		</a>
 	</section>
 {:else}
+	{#if data.due.length > 0 || data.recorded.length > 0}
+		<div class="mb-6">
+			<DueCard
+				due={data.due}
+				recorded={data.recorded}
+				accounts={data.accounts}
+				categories={data.categories}
+				locale={data.locale}
+				today={data.today}
+				form={form && 'id' in form ? form : null}
+			/>
+		</div>
+	{/if}
 	<div class="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
 		<KpiCard
 			label={m.recurring_kpi_monthly()}
@@ -261,6 +308,13 @@
 										{m.recurring_subscription_badge()}
 									</span>
 								{/if}
+								{#if item.autoPost && !item.paused}
+									<span
+										class="text-on-tertiary-container inline-flex items-center gap-1 rounded-2xl bg-tertiary-container px-2.5 py-1"
+									>
+										<IconAuto class="size-4" aria-hidden="true" />{m.recurring_auto_badge()}
+									</span>
+								{/if}
 								{#if !isMonthly(item)}
 									<span class="text-on-surface-variant">
 										{m.recurring_per_month({
@@ -329,34 +383,79 @@
 				{#if soon.length === 0}
 					<p class="text-body-md text-on-surface-variant">{m.recurring_soon_empty()}</p>
 				{:else}
-					<p class="mb-4 rounded-2xl bg-primary-fixed px-4 py-3">
+					<div class="mb-4 rounded-2xl bg-primary-fixed px-4 py-3">
 						<span class="block text-label-md text-on-primary-fixed-variant">
-							{m.recurring_soon_total()}
+							{soonByAccount.length === 1 && mainAccount
+								? m.recurring_soon_total_from({ account: accountName.get(mainAccount) ?? '' })
+								: m.recurring_soon_total()}
 						</span>
 						<span class="text-title-lg font-display tabular-nums">{money(soonOut)}</span>
-					</p>
-					<ol class="space-y-3">
-						{#each soon as { item, date } (`${item.id}-${date}`)}
-							<li class="flex items-center gap-3">
-								<span
-									class="flex size-10 shrink-0 flex-col items-center justify-center rounded-2xl bg-surface-container-low text-label-sm leading-tight"
-								>
-									{shortDate(date)}
+						{#if soonByAccount.length > 1}
+							<ul class="mt-1 flex flex-wrap gap-x-3 text-body-sm text-on-primary-fixed-variant">
+								{#each soonByAccount as [accountId, minor] (accountId)}
+									<li>
+										{accountName.get(accountId) ?? ''}
+										<span class="tabular-nums">{money(minor)}</span>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
+					<!-- A timeline: one date and dot per day, that day's items beside it. -->
+					<ol>
+						{#each soonByDay as { date, entries }, index (date)}
+							{@const day = dayParts(date)}
+							<li class="grid grid-cols-[2.5rem_0.75rem_minmax(0,1fr)] gap-x-3">
+								<span class="pt-0.5 pb-4 text-end leading-none">
+									<span class="block font-display text-title-sm tabular-nums">{day.day}</span>
+									<span class="text-label-sm text-on-surface-variant uppercase">{day.month}</span>
 								</span>
-								<span class="min-w-0 flex-1">
-									<span class="block truncate text-label-lg">{item.description}</span>
-									<span class="block truncate text-body-sm text-on-surface-variant">
-										{accountName.get(item.accountId) ?? ''}
-									</span>
+								<span class="relative flex justify-center" aria-hidden="true">
+									<span
+										class={[
+											'relative z-10 mt-1.5 size-3 rounded-full ring-4 ring-surface-container-lowest',
+											date === data.today ? 'bg-primary-container' : 'bg-outline-variant'
+										]}
+									></span>
+									{#if index < soonByDay.length - 1}
+										<span class="absolute top-3 bottom-0 w-px bg-surface-container-high"></span>
+									{/if}
 								</span>
-								<span
-									class={[
-										'font-display text-title-sm whitespace-nowrap tabular-nums',
-										item.kind === 'income' && 'text-tertiary'
-									]}
-								>
-									{item.kind === 'income' ? '+' : ''}{money(item.amountMinor, item.currency)}
-								</span>
+								<ul class="min-w-0 space-y-1.5 pb-4">
+									{#each entries as item (item.id)}
+										<li>
+											<Tooltip
+												text={m.recurring_paid_from({
+													account: accountName.get(item.accountId) ?? ''
+												})}
+												class="-mx-1.5 flex items-center gap-3 px-1.5 py-0.5 hover:bg-surface-container-low"
+											>
+												<span class="flex min-w-0 flex-1 items-center gap-2">
+													<span class="truncate text-label-lg">{item.description}</span>
+													<span class="sr-only">· {accountName.get(item.accountId) ?? ''}</span>
+													{#if item.accountId !== mainAccount}
+														<span
+															class="shrink-0 rounded-lg bg-surface-container-high px-1.5 py-0.5 text-label-sm text-on-surface-variant"
+														>
+															{accountName.get(item.accountId) ?? ''}
+														</span>
+													{/if}
+												</span>
+												<span
+													class={[
+														'font-display text-title-sm whitespace-nowrap tabular-nums',
+														item.kind === 'income' && 'text-tertiary'
+													]}
+												>
+													{item.kind === 'income' ? '+' : ''}{money(
+														item.amountMinor,
+														item.currency
+													)}
+												</span>
+											</Tooltip>
+										</li>
+									{/each}
+								</ul>
 							</li>
 						{/each}
 					</ol>

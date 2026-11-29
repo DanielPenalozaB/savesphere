@@ -82,7 +82,8 @@ export function toRecurringInput(
 			cadence,
 			startsOn,
 			...(endsOn && { endsOn }),
-			...(/^https?:\/\/\S+$/.test(websiteUrl) && { websiteUrl })
+			...(/^https?:\/\/\S+$/.test(websiteUrl) && { websiteUrl }),
+			autoPost: data.get('autoPost') === 'on'
 		}
 	};
 }

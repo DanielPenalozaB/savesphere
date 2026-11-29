@@ -11,6 +11,7 @@
 	import { minorUnitOf } from '@savesphere/contracts';
 	import { resolve } from '$app/paths';
 	import { categoryLabel } from '#lib/categories.ts';
+	import DueCard from '#lib/components/recurring/due-card.svelte';
 	import AccountForm from '#lib/components/ledger/account-form.svelte';
 	import AccountsCard from '#lib/components/ledger/accounts-card.svelte';
 	import GoalsCard from '#lib/components/ledger/goals-card.svelte';
@@ -26,7 +27,7 @@
 	import { describeTransaction } from '#lib/transactions.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const firstName = $derived(data.user.name.split(' ')[0] ?? data.user.name);
 	const base = $derived(data.settings.baseCurrency);
@@ -209,6 +210,20 @@
 			{m.kpi_slack_hint()}
 		</KpiCard>
 	</div>
+
+	{#if (data.due.length > 0 || data.recorded.length > 0) && data.today}
+		<div class="mb-4 md:mb-6">
+			<DueCard
+				due={data.due}
+				recorded={data.recorded}
+				accounts={data.accounts}
+				categories={data.categories}
+				locale={data.locale}
+				today={data.today}
+				{form}
+			/>
+		</div>
+	{/if}
 
 	<div
 		class="mb-4 grid gap-4 md:mb-6 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)]"

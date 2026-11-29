@@ -29,6 +29,8 @@ export async function createTestApp(
 		AI_KEYS_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
 		AI_PROVIDER_MODE: 'fake',
 		AUTH_RATE_LIMIT: 'false',
+		// Tests run passes themselves (RecurringScheduler.run), never on a timer.
+		RECURRING_SCHEDULER_MINUTES: '0',
 		...overrides
 	});
 	const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(env)] }).compile();

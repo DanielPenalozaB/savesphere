@@ -25,6 +25,8 @@ export const transactionSource = pgEnum('transaction_source', [
 	'recurring',
 	'api'
 ]);
+/** What happened to a recurring item's due date. */
+export const occurrenceStatus = pgEnum('occurrence_status', ['posted', 'skipped']);
 export const subscriptionStatus = pgEnum('subscription_status', [
 	'trial',
 	'active',

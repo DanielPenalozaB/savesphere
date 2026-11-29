@@ -41,7 +41,7 @@ export const actions: Actions = {
 			formatLocale(getLocale(), settings.locale)
 		);
 		if ('error' in result) return fail(400, { error: result.error });
-		const { description, amountMinor, accountId, categoryId, cadence, startsOn, endsOn } =
+		const { description, amountMinor, accountId, categoryId, cadence, startsOn, endsOn, autoPost } =
 			result.input;
 		try {
 			await api.patch(`/recurring/${item.id}`, {
@@ -51,7 +51,8 @@ export const actions: Actions = {
 				categoryId,
 				cadence,
 				startsOn,
-				endsOn: endsOn ?? null
+				endsOn: endsOn ?? null,
+				autoPost
 			});
 		} catch (cause) {
 			const invalid = cause instanceof ApiError && cause.code === 'VALIDATION_FAILED';

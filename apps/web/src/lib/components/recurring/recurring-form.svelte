@@ -247,6 +247,19 @@
 		/>
 	</div>
 
+	<label class="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface-container-low p-4">
+		<input
+			type="checkbox"
+			name="autoPost"
+			checked={item?.autoPost ?? false}
+			class="mt-0.5 size-5 shrink-0 rounded accent-primary"
+		/>
+		<span>
+			<span class="block text-label-lg">{m.recurring_auto_post()}</span>
+			<span class="block text-body-sm text-on-surface-variant">{m.recurring_auto_post_hint()}</span>
+		</span>
+	</label>
+
 	<button
 		type="submit"
 		disabled={busy}
