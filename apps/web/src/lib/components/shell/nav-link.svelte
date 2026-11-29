@@ -21,7 +21,7 @@
 	title={compact ? item.label() : undefined}
 	onclick={onnavigate}
 	class={[
-		'flex items-center gap-2 rounded-full py-2 text-label-lg transition-all',
+		'flex items-center gap-2 rounded-2xl py-2 text-label-lg transition-all',
 		compact ? 'justify-center px-2' : 'px-4',
 		active
 			? 'bg-primary-container font-bold text-on-primary shadow-sm'

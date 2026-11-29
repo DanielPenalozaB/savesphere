@@ -14,7 +14,7 @@
 			type="button"
 			onclick={() => dismiss(item.id)}
 			transition:fly={{ y: 16, duration: 200 }}
-			class="pointer-events-auto flex items-center gap-2 rounded-full bg-inverse-surface py-3 pr-5 pl-4 text-label-lg text-inverse-on-surface shadow-xl"
+			class="pointer-events-auto flex items-center gap-2 rounded-2xl bg-inverse-surface py-3 pr-5 pl-4 text-label-lg text-inverse-on-surface shadow-xl"
 		>
 			<IconCheck class="size-5 text-primary-container" aria-hidden="true" />
 			{item.message}

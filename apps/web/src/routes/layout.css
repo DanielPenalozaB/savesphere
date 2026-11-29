@@ -47,7 +47,11 @@
 	--color-outline: #8c7164;
 	--color-outline-variant: #e0c0b1;
 
-	--radius-card: 2rem;
+	/* Corner radius scale: softer than the Stitch pills, tighter than Tailwind's defaults. */
+	--radius-card: 1rem;
+	--radius-3xl: 1rem;
+	--radius-2xl: 0.625rem;
+	--radius-xl: 0.5rem;
 
 	--text-label-sm: 0.6875rem;
 	--text-label-sm--line-height: 0.875rem;

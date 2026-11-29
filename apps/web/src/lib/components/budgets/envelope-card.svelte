@@ -48,7 +48,7 @@
 		</h4>
 		<span
 			class={[
-				'shrink-0 rounded-full px-2 py-0.5 text-label-sm tabular-nums',
+				'shrink-0 rounded-2xl px-2 py-0.5 text-label-sm tabular-nums',
 				envelope.state === 'over' && 'bg-error text-on-error',
 				envelope.state === 'warning' && 'bg-primary-fixed text-on-primary-fixed-variant',
 				envelope.state === 'ok' && 'bg-surface-container-high text-on-surface-variant'

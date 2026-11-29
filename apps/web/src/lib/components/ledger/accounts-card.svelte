@@ -50,7 +50,7 @@
 	</ul>
 	<a
 		href={resolve('accounts/new')}
-		class="mt-4 inline-flex items-center gap-1 self-start rounded-full px-3 py-1.5 text-label-lg text-primary hover:bg-primary-fixed"
+		class="mt-4 inline-flex items-center gap-1 self-start rounded-2xl px-3 py-1.5 text-label-lg text-primary hover:bg-primary-fixed"
 	>
 		<IconAdd class="size-5" aria-hidden="true" />
 		{m.home_add_account()}

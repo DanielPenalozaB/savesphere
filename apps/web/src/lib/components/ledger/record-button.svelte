@@ -15,7 +15,7 @@
 		quickAdd.open = true;
 	}}
 	class={[
-		'inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-5 py-2.5 text-label-lg text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105',
+		'inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-5 py-2.5 text-label-lg text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105',
 		className
 	]}
 >

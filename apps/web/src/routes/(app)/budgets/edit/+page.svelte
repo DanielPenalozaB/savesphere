@@ -133,7 +133,7 @@
 	<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
 		<a
 			href={resolve('budgets')}
-			class="inline-flex items-center justify-center rounded-full px-6 py-3 text-title-sm text-on-surface-variant transition hover:bg-surface-container-low"
+			class="inline-flex items-center justify-center rounded-2xl px-6 py-3 text-title-sm text-on-surface-variant transition hover:bg-surface-container-low"
 		>
 			{m.tx_cancel()}
 		</a>
@@ -141,7 +141,7 @@
 			type="submit"
 			disabled={busy}
 			aria-busy={busy}
-			class="inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
+			class="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
 		>
 			{#if busy}<Spinner />{/if}{m.budgets_form_save()}
 		</button>

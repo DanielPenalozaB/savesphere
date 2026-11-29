@@ -104,7 +104,7 @@
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 	const primaryButton =
-		'inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60';
+		'inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60';
 	const iconButton =
 		'inline-flex size-9 items-center justify-center rounded-full text-on-surface-variant transition hover:bg-surface-container-high disabled:opacity-60';
 </script>
@@ -147,7 +147,7 @@
 	</p>
 	<div class="mt-3 flex flex-wrap gap-2 text-label-md">
 		{#if terms?.annualRatePpm != null}
-			<span class="rounded-full bg-surface-container-high px-3 py-1 text-on-surface-variant">
+			<span class="rounded-2xl bg-surface-container-high px-3 py-1 text-on-surface-variant">
 				{m.account_terms_rate_equivalent({
 					ea: formatRatePercent(terms.annualRatePpm, data.locale),
 					mv: formatRatePercent(monthlyFromAnnualPpm(terms.annualRatePpm), data.locale)
@@ -155,17 +155,17 @@
 			</span>
 		{/if}
 		{#if terms?.creditLimitMinor}
-			<span class="rounded-full bg-surface-container-high px-3 py-1 text-on-surface-variant">
+			<span class="rounded-2xl bg-surface-container-high px-3 py-1 text-on-surface-variant">
 				{m.account_detail_limit({ amount: money(terms.creditLimitMinor) })}
 			</span>
 		{/if}
 		{#if available !== null}
-			<span class="rounded-full bg-surface-container-high px-3 py-1 text-on-surface-variant">
+			<span class="rounded-2xl bg-surface-container-high px-3 py-1 text-on-surface-variant">
 				{m.account_detail_available({ amount: money(available) })}
 			</span>
 		{/if}
 		{#if account.gmfExempt}
-			<span class="text-on-tertiary-container rounded-full bg-tertiary-container px-3 py-1">
+			<span class="text-on-tertiary-container rounded-2xl bg-tertiary-container px-3 py-1">
 				{m.account_detail_gmf_chip()}
 			</span>
 		{/if}

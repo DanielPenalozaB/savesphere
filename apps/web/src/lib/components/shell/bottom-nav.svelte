@@ -19,7 +19,7 @@
 			aria-current={active ? 'page' : undefined}
 			class={[tab, active ? 'text-primary' : 'text-on-surface-variant']}
 		>
-			<span class={['rounded-full px-4 py-0.5 transition-colors', active && 'bg-primary-fixed']}>
+			<span class={['rounded-2xl px-4 py-0.5 transition-colors', active && 'bg-primary-fixed']}>
 				<item.icon class="size-6" aria-hidden="true" />
 			</span>
 			<span class="max-w-full truncate px-0.5">{(item.shortLabel ?? item.label)()}</span>
@@ -50,7 +50,7 @@
 		{#each bottomNavEnd as item (item.href)}{@render link(item)}{/each}
 		<li>
 			<button type="button" onclick={onmore} class={['w-full text-on-surface-variant', tab]}>
-				<span class="rounded-full px-4 py-0.5"><IconMore class="size-6" aria-hidden="true" /></span>
+				<span class="rounded-2xl px-4 py-0.5"><IconMore class="size-6" aria-hidden="true" /></span>
 				<span>{m.nav_more()}</span>
 			</button>
 		</li>

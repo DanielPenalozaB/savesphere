@@ -10,7 +10,7 @@
 
 <details class="relative">
 	<summary
-		class="flex cursor-pointer list-none items-center gap-2 rounded-full p-1 hover:bg-surface-container-low [&::-webkit-details-marker]:hidden"
+		class="flex cursor-pointer list-none items-center gap-2 rounded-2xl p-1 hover:bg-surface-container-low [&::-webkit-details-marker]:hidden"
 		aria-label={m.account_menu()}
 	>
 		<span class="flex size-8 items-center justify-center rounded-full bg-primary text-on-primary">

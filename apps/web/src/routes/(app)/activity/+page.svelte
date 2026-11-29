@@ -55,7 +55,7 @@
 		{ value: 'transfer', label: m.kind_transfer }
 	] as const;
 	const chip =
-		'inline-flex items-center gap-1 rounded-full px-4 py-2 text-label-lg transition-colors';
+		'inline-flex items-center gap-1 rounded-2xl px-4 py-2 text-label-lg transition-colors';
 </script>
 
 <svelte:head>
@@ -116,7 +116,7 @@
 				{monthLabel(data.month.year, data.month.month, data.locale)}
 			</h2>
 			<span
-				class="ml-1 rounded-full bg-surface-container-low px-2.5 py-0.5 text-label-md whitespace-nowrap text-on-surface-variant"
+				class="ml-1 rounded-2xl bg-surface-container-low px-2.5 py-0.5 text-label-md whitespace-nowrap text-on-surface-variant"
 			>
 				{plural(totals.count, m.activity_month_count_one, m.activity_month_count)}
 			</span>
@@ -161,7 +161,7 @@
 						value={data.filters.accountId ?? ''}
 						onchange={(event) =>
 							goto(activityHref({ account: event.currentTarget.value || null, cursor: null }))}
-						class="rounded-full border-0 bg-surface-container-low py-2 pr-9 pl-4 text-label-lg text-on-surface-variant focus:ring-2 focus:ring-primary-container"
+						class="rounded-2xl border-0 bg-surface-container-low py-2 pr-9 pl-4 text-label-lg text-on-surface-variant focus:ring-2 focus:ring-primary-container"
 					>
 						<option value="">{m.activity_filter_all_accounts()}</option>
 						{#each data.accounts as account (account.id)}
