@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import IconBack from '~icons/material-symbols/arrow-back';
 	import type { GoalStatus } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
@@ -181,7 +182,14 @@
 			</fieldset>
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.goal_detail_amount()}</span>
-				<input name="amount" inputmode="decimal" required placeholder="0" class={inputClass} />
+				<input
+					name="amount"
+					use:amountInput={{ locale: data.locale, currency: goal.currency }}
+					inputmode="decimal"
+					required
+					placeholder="0"
+					class={inputClass}
+				/>
 			</label>
 			{#if holder && counterparts.length > 0}
 				<label class="block space-y-1">
@@ -231,6 +239,7 @@
 					<span class="text-label-lg">{m.goal_target()} ({goal.currency})</span>
 					<input
 						name="target"
+						use:amountInput={{ locale: data.locale, currency: goal.currency }}
 						inputmode="decimal"
 						required
 						value={targetInput}

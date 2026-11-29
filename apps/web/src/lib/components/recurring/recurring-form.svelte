@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import type { Account, Category, RecurringItem, RecurringKind } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import { categoryLabel, sortCategories } from '#lib/categories.ts';
@@ -129,6 +130,7 @@
 			<span class="text-label-lg">{m.recurring_amount()}</span>
 			<input
 				name="amount"
+				use:amountInput={{ locale, currency: item?.currency }}
 				inputmode="decimal"
 				required
 				placeholder="0"

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import type { AccountKind, ChargeKind } from '@savesphere/contracts';
 	import { chargeCosts, hasGmfExemptionConflict, monthlyFromAnnualPpm } from '@savesphere/core';
 	import IconBack from '~icons/material-symbols/arrow-back';
@@ -234,6 +235,7 @@
 						<span class="text-label-lg">{m.account_terms_credit_limit()} ({account.currency})</span>
 						<input
 							name="creditLimit"
+							use:amountInput={{ locale: data.locale, currency: account.currency }}
 							inputmode="decimal"
 							value={plain(terms?.creditLimitMinor)}
 							class={inputClass}
@@ -245,6 +247,7 @@
 						<span class="text-label-lg">{m.account_terms_principal()} ({account.currency})</span>
 						<input
 							name="originalPrincipal"
+							use:amountInput={{ locale: data.locale, currency: account.currency }}
 							inputmode="decimal"
 							value={plain(terms?.originalPrincipalMinor)}
 							class={inputClass}
@@ -280,6 +283,7 @@
 						</span>
 						<input
 							name="minimumPayment"
+							use:amountInput={{ locale: data.locale, currency: account.currency }}
 							inputmode="decimal"
 							value={plain(terms?.minimumPaymentMinor)}
 							class={inputClass}
@@ -482,7 +486,14 @@
 					</label>
 					<label class="block space-y-1">
 						<span class="text-label-lg">{m.account_charge_amount()}</span>
-						<input name="amount" inputmode="decimal" required placeholder="0" class={inputClass} />
+						<input
+							name="amount"
+							use:amountInput={{ locale: data.locale, currency: account.currency }}
+							inputmode="decimal"
+							required
+							placeholder="0"
+							class={inputClass}
+						/>
 					</label>
 				</div>
 				<label class="flex items-center gap-3">
@@ -561,7 +572,14 @@
 				<span class="text-label-lg">
 					{debt ? m.account_adjust_owed() : m.account_adjust_balance()} ({account.currency})
 				</span>
-				<input name="balance" inputmode="decimal" required placeholder="0" class={inputClass} />
+				<input
+					name="balance"
+					use:amountInput={{ locale: data.locale, currency: account.currency }}
+					inputmode="decimal"
+					required
+					placeholder="0"
+					class={inputClass}
+				/>
 			</label>
 			<button
 				type="submit"
