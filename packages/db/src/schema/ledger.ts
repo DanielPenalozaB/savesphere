@@ -9,6 +9,7 @@ import {
 	integer,
 	pgTable,
 	primaryKey,
+	smallint,
 	text,
 	unique,
 	uuid
@@ -18,6 +19,7 @@ import { users } from './auth.js';
 import {
 	accountKind,
 	categoryKind,
+	chargeKind,
 	subscriptionStatus,
 	transactionKind,
 	transactionSource
@@ -43,6 +45,8 @@ export const accounts = pgTable(
 			.notNull()
 			.references(() => currencies.code),
 		includeInTotals: boolean('include_in_totals').notNull().default(true),
+		/** Colombia's 4x1000 (GMF) exemption. Only one account per holder may have it. */
+		gmfExempt: boolean('gmf_exempt').notNull().default(false),
 		archivedAt: timestamptz('archived_at'),
 		createdAt: createdAt(),
 		updatedAt: updatedAt()
@@ -50,6 +54,76 @@ export const accounts = pgTable(
 	(t) => [
 		unique('accounts_user_id_id_key').on(t.userId, t.id),
 		unique('accounts_user_name_key').on(t.userId, t.name)
+	]
+);
+
+/**
+ * The conditions of a financial product: interest, credit limit, billing cycle and loan terms.
+ * One optional row per account; every column is optional because each kind uses a subset.
+ */
+export const accountTerms = pgTable(
+	'account_terms',
+	{
+		accountId: uuid('account_id').primaryKey(),
+		userId: uuid('user_id').notNull(),
+		institution: text('institution'),
+		/**
+		 * Effective annual rate (E.A.) in parts per million: interest charged on debts, yield
+		 * earned on savings. 22.27 % = 222700.
+		 */
+		annualRatePpm: integer('annual_rate_ppm'),
+		creditLimitMinor: minor('credit_limit_minor'),
+		cutoffDay: smallint('cutoff_day'),
+		paymentDueDay: smallint('payment_due_day'),
+		/** Minimum payment (cards) or fixed installment (loans). */
+		minimumPaymentMinor: minor('minimum_payment_minor'),
+		originalPrincipalMinor: minor('original_principal_minor'),
+		termMonths: smallint('term_months'),
+		disbursedOn: date('disbursed_on'),
+		/** Extra payments to principal are allowed without a penalty. */
+		allowsPrepayment: boolean('allows_prepayment'),
+		updatedAt: updatedAt()
+	},
+	(t) => [
+		foreignKey({
+			name: 'account_terms_account_fk',
+			columns: [t.userId, t.accountId],
+			foreignColumns: [accounts.userId, accounts.id]
+		}).onDelete('cascade'),
+		check('account_terms_rate_check', sql`${t.annualRatePpm} >= 0`),
+		check('account_terms_cutoff_day_check', sql`${t.cutoffDay} BETWEEN 1 AND 31`),
+		check('account_terms_payment_day_check', sql`${t.paymentDueDay} BETWEEN 1 AND 31`),
+		check(
+			'account_terms_amounts_check',
+			sql`${t.creditLimitMinor} > 0 AND ${t.minimumPaymentMinor} > 0 AND ${t.originalPrincipalMinor} > 0`
+		),
+		check('account_terms_term_check', sql`${t.termMonths} > 0`)
+	]
+);
+
+/** Fees and insurances a product bills every month on its own. */
+export const accountCharges = pgTable(
+	'account_charges',
+	{
+		id: pk(),
+		userId: uuid('user_id').notNull(),
+		accountId: uuid('account_id').notNull(),
+		name: text('name').notNull(),
+		kind: chargeKind('kind').notNull(),
+		monthlyMinor: minor('monthly_minor').notNull(),
+		/** false = the user can cancel it (an avoidable cost). */
+		mandatory: boolean('mandatory').notNull().default(false),
+		cancelledOn: date('cancelled_on'),
+		createdAt: createdAt()
+	},
+	(t) => [
+		foreignKey({
+			name: 'account_charges_account_fk',
+			columns: [t.userId, t.accountId],
+			foreignColumns: [accounts.userId, accounts.id]
+		}).onDelete('cascade'),
+		check('account_charges_amount_check', sql`${t.monthlyMinor} > 0`),
+		index('account_charges_account_idx').on(t.accountId)
 	]
 );
 

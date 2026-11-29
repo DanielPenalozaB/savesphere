@@ -17,29 +17,34 @@
 	<ul class="flex-1 space-y-2">
 		{#each accounts as account (account.id)}
 			{@const Icon = accountKindIcons[account.kind]}
-			<li class="flex items-center gap-3 rounded-2xl bg-surface-container-low px-4 py-3">
-				<span
-					class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-container-lowest text-on-surface-variant"
+			<li>
+				<a
+					href={resolve('/(app)/accounts/[id]', { id: account.id })}
+					class="flex items-center gap-3 rounded-2xl bg-surface-container-low px-4 py-3 transition hover:bg-surface-container"
 				>
-					<Icon class="size-5" aria-hidden="true" />
-				</span>
-				<!-- Balance on its own line, so long names never squeeze or split the amount. -->
-				<div class="min-w-0 flex-1">
-					<p class="truncate text-label-lg" title={account.name}>{account.name}</p>
-					<div class="flex flex-wrap items-baseline justify-between gap-x-2">
-						<span class="text-body-sm text-on-surface-variant">
-							{accountKindLabels[account.kind]()}
-						</span>
-						<span
-							class={[
-								'font-display text-title-sm whitespace-nowrap tabular-nums',
-								account.balanceMinor < 0 ? 'text-error' : 'text-on-surface'
-							]}
-						>
-							{formatMoney(account.balanceMinor, account.currency, locale)}
-						</span>
+					<span
+						class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-container-lowest text-on-surface-variant"
+					>
+						<Icon class="size-5" aria-hidden="true" />
+					</span>
+					<!-- Balance on its own line, so long names never squeeze or split the amount. -->
+					<div class="min-w-0 flex-1">
+						<p class="truncate text-label-lg" title={account.name}>{account.name}</p>
+						<div class="flex flex-wrap items-baseline justify-between gap-x-2">
+							<span class="text-body-sm text-on-surface-variant">
+								{accountKindLabels[account.kind]()}
+							</span>
+							<span
+								class={[
+									'font-display text-title-sm whitespace-nowrap tabular-nums',
+									account.balanceMinor < 0 ? 'text-error' : 'text-on-surface'
+								]}
+							>
+								{formatMoney(account.balanceMinor, account.currency, locale)}
+							</span>
+						</div>
 					</div>
-				</div>
+				</a>
 			</li>
 		{/each}
 	</ul>

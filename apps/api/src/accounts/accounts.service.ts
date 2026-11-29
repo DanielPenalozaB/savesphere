@@ -41,7 +41,8 @@ export class AccountsService {
 						name: input.name,
 						kind: input.kind,
 						currency: input.currency,
-						includeInTotals: input.includeInTotals
+						includeInTotals: input.includeInTotals,
+						gmfExempt: input.gmfExempt
 					})
 					.returning({ id: accounts.id });
 
@@ -80,6 +81,7 @@ export class AccountsService {
 		const changes: Partial<typeof accounts.$inferInsert> = {};
 		if (input.name !== undefined) changes.name = input.name;
 		if (input.includeInTotals !== undefined) changes.includeInTotals = input.includeInTotals;
+		if (input.gmfExempt !== undefined) changes.gmfExempt = input.gmfExempt;
 		if (input.archived !== undefined) changes.archivedAt = input.archived ? new Date() : null;
 
 		if (Object.keys(changes).length > 0) {
@@ -119,6 +121,7 @@ function toDto(account: AccountRow, balanceMinor: bigint): Account {
 		kind: account.kind,
 		currency: account.currency,
 		includeInTotals: account.includeInTotals,
+		gmfExempt: account.gmfExempt,
 		balanceMinor: toSafeNumber(balanceMinor),
 		archivedAt: iso(account.archivedAt),
 		createdAt: account.createdAt.toISOString()

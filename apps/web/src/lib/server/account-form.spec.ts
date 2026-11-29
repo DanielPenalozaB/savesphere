@@ -20,6 +20,7 @@ describe('toAccountInput', () => {
 				kind: 'savings',
 				currency: 'COP',
 				includeInTotals: true,
+				gmfExempt: false,
 				openingBalanceMinor: 150_000_000
 			}
 		});
