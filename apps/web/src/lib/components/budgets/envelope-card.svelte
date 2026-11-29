@@ -37,7 +37,7 @@
 <article
 	data-state={envelope.state}
 	class={[
-		'flex flex-col gap-3 rounded-[1.5rem] p-4',
+		'flex flex-col gap-3 rounded-3xl p-4',
 		envelope.state === 'over' ? 'bg-error-container/40' : 'bg-surface-container-low'
 	]}
 >

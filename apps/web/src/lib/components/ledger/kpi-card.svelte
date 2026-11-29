@@ -17,7 +17,7 @@
 
 <article
 	class={[
-		'flex flex-col justify-between gap-3 rounded-[1.5rem] p-4 md:gap-4 md:rounded-card md:p-6',
+		'flex flex-col justify-between gap-3 rounded-3xl p-4 md:gap-4 md:rounded-card md:p-6',
 		variant === 'dark'
 			? 'bg-inverse-surface text-inverse-on-surface shadow-xl'
 			: 'bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)]'

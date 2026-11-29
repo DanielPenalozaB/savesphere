@@ -124,7 +124,7 @@
 			})}
 		</KpiCard>
 		<article
-			class="flex flex-col justify-between gap-3 rounded-[1.5rem] bg-inverse-surface p-4 text-inverse-on-surface shadow-xl md:rounded-card md:p-6"
+			class="flex flex-col justify-between gap-3 rounded-3xl bg-inverse-surface p-4 text-inverse-on-surface shadow-xl md:rounded-card md:p-6"
 		>
 			<h3 class="text-label-sm tracking-wider text-primary-fixed-dim uppercase md:text-label-md">
 				{m.budgets_kpi_cycle()}
