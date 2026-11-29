@@ -40,6 +40,8 @@ export default defineConfig({
 					include: [
 						'@sveltejs/kit > devalue',
 						'@sveltejs/kit > esm-env',
+						'@internationalized/date',
+						'bits-ui',
 						'zod',
 						'svelte/animate',
 						'svelte/easing',
