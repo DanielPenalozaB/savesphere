@@ -27,10 +27,11 @@ test('create a budget, see envelopes against spending, then adjust it', async ({
 	await page.getByRole('link', { name: 'Create budget' }).click();
 	await expect(page).toHaveURL('/budgets/edit');
 
-	await page.getByLabel('Currency').selectOption('COP');
+	await page.getByLabel('Currency').click();
+	await page.getByRole('option', { name: 'COP' }).click();
 	await page.getByLabel('Monthly limit for Housing').fill('2,000,000');
 	await page.getByLabel('Monthly limit for Dining out').fill('20,000');
-	await expect(page.getByLabel('Group for Dining out')).toHaveValue('wants');
+	await expect(page.getByLabel('Group for Dining out')).toHaveText('Wants');
 	await page.getByRole('button', { name: 'Save budget' }).click();
 
 	await expect(page).toHaveURL('/budgets');

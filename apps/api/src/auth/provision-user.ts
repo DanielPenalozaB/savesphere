@@ -1,4 +1,5 @@
-import { DEFAULT_CATEGORIES, categories, userSettings, type Database } from '@savesphere/db';
+import { DEFAULT_CATEGORIES } from '@savesphere/contracts';
+import { categories, userSettings, type Database } from '@savesphere/db';
 
 /** Creates the per-user defaults (settings + starter categories) right after sign-up. */
 export async function provisionUser(db: Database, userId: string): Promise<void> {

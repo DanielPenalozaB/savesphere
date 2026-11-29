@@ -19,7 +19,7 @@ const base: EnvelopeView = {
 function renderCard(envelope: Partial<EnvelopeView>) {
 	return render(EnvelopeCard, {
 		envelope: { ...base, ...envelope },
-		category: { name: 'Dining Out', icon: 'utensils' },
+		category: { name: 'Dining Out', icon: 'utensils', systemKey: 'dining_out' },
 		currency: 'COP',
 		locale: 'en-US'
 	});

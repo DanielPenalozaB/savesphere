@@ -56,6 +56,7 @@ function toDto(row: CategoryRow): Category {
 		parentId: row.parentId,
 		icon: row.icon,
 		color: row.color,
+		systemKey: (row.systemKey as Category['systemKey']) ?? null,
 		archivedAt: iso(row.archivedAt)
 	};
 }

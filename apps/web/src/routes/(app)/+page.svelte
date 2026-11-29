@@ -115,14 +115,16 @@
 {#snippet trend(value: number | null, label: string)}
 	<!-- A flat 0% says nothing, so it's hidden like a missing comparison. -->
 	{#if value !== null && value !== 0}
-		<span class="inline-flex items-center gap-1 font-semibold text-primary">
-			{#if value >= 0}<IconTrendUp class="size-4" aria-hidden="true" />{:else}<IconTrendDown
-					class="size-4"
-					aria-hidden="true"
-				/>{/if}
-			{percent(value)}%
+		<span class="inline-flex items-center gap-1">
+			<span class="inline-flex items-center gap-1 font-semibold text-primary">
+				{#if value >= 0}<IconTrendUp class="size-4" aria-hidden="true" />{:else}<IconTrendDown
+						class="size-4"
+						aria-hidden="true"
+					/>{/if}
+				{percent(value)}%
+			</span>
+			{label}
 		</span>
-		{label}
 	{/if}
 {/snippet}
 
@@ -277,7 +279,7 @@
 				</div>
 			</div>
 		</section>
-		<AccountsCard accounts={data.accounts} locale={data.locale} />
+		<AccountsCard accounts={data.accounts} locale={data.locale} currency={base} />
 		<GoalsCard goals={data.goals} locale={data.locale} />
 	</div>
 

@@ -1,4 +1,4 @@
-import type { Category } from '@savesphere/contracts';
+import { DEFAULT_CATEGORIES, type Category, type CategorySystemKey } from '@savesphere/contracts';
 import type { Component } from 'svelte';
 import type { SVGAttributes } from 'svelte/elements';
 import IconMore from '~icons/material-symbols/more-horiz';
@@ -46,39 +46,45 @@ export function categoryIcon(icon: string | null): Icon {
 	return (icon && ICONS[icon]) || IconCategory;
 }
 
-/**
- * The starter categories are created in English for every user; show them in the UI language.
- * Categories the user created or renamed keep their own name.
- */
-const DEFAULT_NAMES: Record<string, () => string> = {
-	Housing: m.category_housing,
-	'Food & Groceries': m.category_groceries,
-	'Dining Out': m.category_dining_out,
-	Transport: m.category_transport,
-	Utilities: m.category_utilities,
-	Health: m.category_health,
-	Entertainment: m.category_entertainment,
-	Shopping: m.category_shopping,
-	Subscriptions: m.category_subscriptions,
-	Education: m.category_education,
-	Other: m.category_other,
-	Salary: m.category_salary,
-	Freelance: m.category_freelance,
-	Investments: m.category_investments,
-	Gifts: m.category_gifts,
-	'Other Income': m.category_other_income
+/** Messages for the starter categories, by system key. */
+const DEFAULT_LABELS: Record<CategorySystemKey, () => string> = {
+	housing: m.category_housing,
+	groceries: m.category_groceries,
+	dining_out: m.category_dining_out,
+	transport: m.category_transport,
+	utilities: m.category_utilities,
+	health: m.category_health,
+	entertainment: m.category_entertainment,
+	shopping: m.category_shopping,
+	subscriptions: m.category_subscriptions,
+	education: m.category_education,
+	other: m.category_other,
+	salary: m.category_salary,
+	freelance: m.category_freelance,
+	investments: m.category_investments,
+	gifts: m.category_gifts,
+	other_income: m.category_other_income
 };
 
-export function categoryLabel(category: Pick<Category, 'name'>): string {
-	return DEFAULT_NAMES[category.name]?.() ?? category.name;
+/** The English names the starter categories are created with. */
+const SEEDED_NAMES = new Map<string, string>(
+	[...DEFAULT_CATEGORIES.expense, ...DEFAULT_CATEGORIES.income].map((c) => [c.systemKey, c.name])
+);
+
+type Labelled = Pick<Category, 'name' | 'systemKey'>;
+
+/**
+ * A starter category in the UI language, while it keeps the name it was created with. Categories
+ * the user created or renamed keep their own name.
+ */
+export function categoryLabel(category: Labelled): string {
+	const key = category.systemKey;
+	return key && SEEDED_NAMES.get(key) === category.name ? DEFAULT_LABELS[key]() : category.name;
 }
 
 /** Categories in the UI language's alphabetical order, with the catch-all "Other" ones last. */
-export function sortCategories<T extends Pick<Category, 'name'>>(
-	categories: T[],
-	locale: string
-): T[] {
-	const last = (c: T) => (c.name === 'Other' || c.name === 'Other Income' ? 1 : 0);
+export function sortCategories<T extends Labelled>(categories: T[], locale: string): T[] {
+	const last = (c: T) => (c.systemKey === 'other' || c.systemKey === 'other_income' ? 1 : 0);
 	return [...categories].sort(
 		(a, b) => last(a) - last(b) || categoryLabel(a).localeCompare(categoryLabel(b), locale)
 	);

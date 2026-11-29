@@ -35,6 +35,11 @@ describe('accounts & ledger', () => {
 			openingBalanceMinor: 100_000
 		});
 		expect(wallet.balanceMinor).toBe(100_000);
+		// No English text stored: clients name opening balances in the UI language.
+		const opening = await agent.get(`/api/transactions?accountId=${wallet.id}`).expect(200);
+		expect(opening.body.data.items).toEqual([
+			expect.objectContaining({ kind: 'adjustment', description: null })
+		]);
 
 		await agent
 			.post('/api/transactions')

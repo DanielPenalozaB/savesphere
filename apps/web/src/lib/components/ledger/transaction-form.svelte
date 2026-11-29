@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { categoryIcon, categoryLabel, sortCategories } from '#lib/categories.ts';
+	import { page } from '$app/state';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -11,6 +12,8 @@
 		TransactionFormError,
 		TransactionFormValues
 	} from '#lib/server/transaction-form.ts';
+	import Select from '#lib/components/ui/select.svelte';
+	import DatePicker from '#lib/components/ui/date-picker.svelte';
 
 	interface Props {
 		accounts: Account[];
@@ -74,6 +77,9 @@
 	};
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
+	const accountItems = $derived(
+		accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
+	);
 </script>
 
 <form
@@ -139,19 +145,11 @@
 		<div class="grid gap-4 sm:grid-cols-2">
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.tx_from_account()}</span>
-				<select name="accountId" bind:value={accountId} class={inputClass}>
-					{#each accounts as option (option.id)}
-						<option value={option.id}>{option.name} · {option.currency}</option>
-					{/each}
-				</select>
+				<Select name="accountId" items={accountItems} bind:value={accountId} />
 			</label>
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.tx_to_account()}</span>
-				<select name="toAccountId" bind:value={toAccountId} class={inputClass}>
-					{#each accounts as option (option.id)}
-						<option value={option.id}>{option.name} · {option.currency}</option>
-					{/each}
-				</select>
+				<Select name="toAccountId" items={accountItems} bind:value={toAccountId} />
 			</label>
 		</div>
 		{#if crossCurrency}
@@ -194,26 +192,20 @@
 		</fieldset>
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.tx_account()}</span>
-			<select name="accountId" bind:value={accountId} class={inputClass}>
-				{#each accounts as option (option.id)}
-					<option value={option.id}>{option.name} · {option.currency}</option>
-				{/each}
-			</select>
+			<Select name="accountId" items={accountItems} bind:value={accountId} />
 		</label>
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-		<label class="block space-y-1">
-			<span class="text-label-lg">{m.tx_date()}</span>
-			<input
-				type="date"
-				name="date"
-				value={initial?.date || today}
-				max={today}
-				required
-				class={inputClass}
-			/>
-		</label>
+		<DatePicker
+			label={m.tx_date()}
+			name="date"
+			value={initial?.date || today}
+			max={today}
+			{today}
+			locale={page.data.locale}
+			required
+		/>
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.tx_description()}</span>
 			<input

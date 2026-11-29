@@ -55,8 +55,8 @@ export class AccountsService {
 						.values({
 							userId,
 							kind: 'adjustment',
-							occurredAt: new Date(),
-							description: 'Opening balance'
+							// No text: clients name opening balances in the UI language.
+							occurredAt: new Date()
 						})
 						.returning({ id: transactions.id });
 					const entries = buildEntries({

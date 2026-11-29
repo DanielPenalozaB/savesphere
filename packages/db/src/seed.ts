@@ -22,29 +22,6 @@ export const AI_PROVIDERS = [
 	{ code: 'openai_compatible', name: 'OpenAI-compatible (Ollama, LM Studio, ...)' }
 ] as const;
 
-export const DEFAULT_CATEGORIES = {
-	expense: [
-		{ name: 'Housing', icon: 'house' },
-		{ name: 'Food & Groceries', icon: 'shopping-cart' },
-		{ name: 'Dining Out', icon: 'utensils' },
-		{ name: 'Transport', icon: 'car' },
-		{ name: 'Utilities', icon: 'zap' },
-		{ name: 'Health', icon: 'heart-pulse' },
-		{ name: 'Entertainment', icon: 'film' },
-		{ name: 'Shopping', icon: 'shopping-bag' },
-		{ name: 'Subscriptions', icon: 'repeat', systemKey: 'subscriptions' },
-		{ name: 'Education', icon: 'graduation-cap' },
-		{ name: 'Other', icon: 'circle-ellipsis' }
-	],
-	income: [
-		{ name: 'Salary', icon: 'briefcase' },
-		{ name: 'Freelance', icon: 'laptop' },
-		{ name: 'Investments', icon: 'trending-up' },
-		{ name: 'Gifts', icon: 'gift' },
-		{ name: 'Other Income', icon: 'circle-plus' }
-	]
-} as const;
-
 /** Idempotent: safe to run on every deploy. */
 export async function seedReferenceData(db: Database): Promise<void> {
 	await db

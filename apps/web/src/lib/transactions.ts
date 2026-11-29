@@ -23,7 +23,7 @@ export interface TransactionView {
 export function describeTransaction(
 	tx: Transaction,
 	accounts: Pick<Account, 'id' | 'name' | 'currency'>[],
-	categories: Pick<Category, 'id' | 'name' | 'icon'>[]
+	categories: Pick<Category, 'id' | 'name' | 'icon' | 'systemKey'>[]
 ): TransactionView {
 	const accountOf = (id: string | undefined) => accounts.find((account) => account.id === id);
 	const category = categories.find((candidate) => candidate.id === tx.categoryId);
@@ -53,11 +53,8 @@ export function describeTransaction(
 	if (tx.kind === 'adjustment') {
 		return {
 			...base,
-			// The API names opening balances in English; show them in the UI language.
-			title:
-				!tx.description || tx.description === 'Opening balance'
-					? m.tx_opening_balance()
-					: tx.description,
+			// Opening balances carry no text; name them in the UI language.
+			title: tx.description || m.tx_opening_balance(),
 			categoryName: m.kind_adjustment(),
 			amountMinor,
 			tone: amountMinor >= 0 ? 'income' : 'expense',

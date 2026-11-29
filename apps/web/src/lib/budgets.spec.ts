@@ -52,9 +52,9 @@ describe('monthProgress', () => {
 
 describe('suggestedBucket', () => {
 	it('suggests needs for essentials and wants otherwise', () => {
-		expect(suggestedBucket({ name: 'Housing' })).toBe('needs');
-		expect(suggestedBucket({ name: 'Dining Out' })).toBe('wants');
-		expect(suggestedBucket({ name: 'Mi categoría' })).toBe('wants');
+		expect(suggestedBucket({ systemKey: 'housing' })).toBe('needs');
+		expect(suggestedBucket({ systemKey: 'dining_out' })).toBe('wants');
+		expect(suggestedBucket({ systemKey: null })).toBe('wants');
 	});
 });
 

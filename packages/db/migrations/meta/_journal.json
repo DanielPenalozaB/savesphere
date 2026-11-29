@@ -29,6 +29,13 @@
       "when": 1795921695936,
       "tag": "0003_category_system_key",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795966818731,
+      "tag": "0004_default_category_keys",
+      "breakpoints": true
     }
   ]
 }

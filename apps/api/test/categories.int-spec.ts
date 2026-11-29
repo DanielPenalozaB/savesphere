@@ -7,6 +7,23 @@ describe('categories', () => {
 	});
 	afterAll(() => t.close());
 
+	it('tags the starter categories with system keys, and only those', async () => {
+		const { agent } = await signUp(t.app);
+		await agent.post('/api/categories').send({ name: 'Pets', kind: 'expense' }).expect(201);
+		const list = await agent.get('/api/categories').expect(200);
+		const keys = Object.fromEntries(
+			list.body.data.map((c: { name: string; systemKey: string | null }) => [c.name, c.systemKey])
+		);
+		expect(keys).toMatchObject({
+			Housing: 'housing',
+			'Dining Out': 'dining_out',
+			Subscriptions: 'subscriptions',
+			'Other Income': 'other_income',
+			Pets: null
+		});
+		expect(list.body.data).toHaveLength(17);
+	});
+
 	it('creates top-level and nested categories', async () => {
 		const { agent } = await signUp(t.app);
 		const parent = await agent

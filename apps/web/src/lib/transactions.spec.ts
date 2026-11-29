@@ -6,7 +6,9 @@ const accounts = [
 	{ id: 'a1', name: 'Bancolombia', currency: 'COP' },
 	{ id: 'a2', name: 'Nequi', currency: 'COP' }
 ];
-const categories = [{ id: 'c1', name: 'Dining Out', icon: 'utensils' }];
+const categories = [
+	{ id: 'c1', name: 'Dining Out', icon: 'utensils', systemKey: 'dining_out' as const }
+];
 
 const tx = (overrides: Partial<Transaction>): Transaction => ({
 	id: 't1',
@@ -57,7 +59,7 @@ describe('describeTransaction', () => {
 		const opening = tx({
 			kind: 'adjustment',
 			categoryId: null,
-			description: 'Opening balance',
+			description: null,
 			entries: [{ accountId: 'a2', amountMinor: 500_000 }]
 		});
 		expect(describeTransaction(opening, accounts, categories)).toMatchObject({

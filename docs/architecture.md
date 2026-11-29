@@ -103,8 +103,14 @@ instance has its credentials, and it shows as locked otherwise.
   `unplugin-icons` (`import Icon from '~icons/material-symbols/<name>'`).
 - PWA: `static/manifest.webmanifest` plus `src/service-worker.ts`. The app shell is cached;
   `/api/*` is never cached.
-- i18n with Paraglide. Locale comes from a cookie, then the browser language. Every string goes in
-  both `messages/en.json` and `messages/es.json`.
+- i18n with Paraglide. The UI language comes from a cookie, then the browser language. Settings
+  saves language and country together in `user_settings.locale` (e.g. `es-CO`), and the app layout
+  resets the cookie when it differs, so the choice follows the user to every device. Numbers and
+  dates use the UI language with that country (`formatLocale`). Every string goes in both
+  `messages/en.json` and `messages/es.json`; `pnpm lint` fails when their keys or `{placeholders}`
+  drift (`scripts/check-messages.js`).
+- The API stores no user-facing text of its own: starter categories carry a `systemKey` (named in
+  the UI language until the user renames them), and opening balances have no description.
 
 ## Roadmap of modules
 

@@ -11,6 +11,8 @@
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { SubmitFunction } from './$types';
 	import type { PageProps } from './$types';
+	import Select from '#lib/components/ui/select.svelte';
+	import DatePicker from '#lib/components/ui/date-picker.svelte';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state<string | null>(null);
@@ -184,12 +186,13 @@
 			{#if holder && counterparts.length > 0}
 				<label class="block space-y-1">
 					<span class="text-label-lg">{m.goal_detail_counter()}</span>
-					<select name="counterAccountId" class={inputClass}>
-						{#each counterparts as account (account.id)}
-							<option value={account.id}>{account.name}</option>
-						{/each}
-						<option value="">{m.goal_detail_counter_none()}</option>
-					</select>
+					<Select
+						name="counterAccountId"
+						items={[
+							...counterparts.map((a) => ({ value: a.id, label: a.name })),
+							{ value: '', label: m.goal_detail_counter_none() }
+						]}
+					/>
 					<span class="block text-body-sm text-on-surface-variant">
 						{m.goal_detail_counter_hint()}
 					</span>
@@ -234,24 +237,24 @@
 						class={inputClass}
 					/>
 				</label>
-				<label class="block space-y-1">
-					<span class="text-label-lg">{m.goal_date()}</span>
-					<input
-						type="date"
-						name="targetDate"
-						min={data.today}
-						value={goal.targetDate ?? ''}
-						class={inputClass}
-					/>
-				</label>
+				<DatePicker
+					label={m.goal_date()}
+					name="targetDate"
+					min={data.today}
+					value={goal.targetDate ?? ''}
+					today={data.today}
+					locale={data.locale}
+				/>
 				<label class="block space-y-1">
 					<span class="text-label-lg">{m.goal_account()}</span>
-					<select name="accountId" value={goal.accountId ?? ''} class={inputClass}>
-						<option value="">{m.goal_account_none()}</option>
-						{#each holders as account (account.id)}
-							<option value={account.id}>{account.name}</option>
-						{/each}
-					</select>
+					<Select
+						name="accountId"
+						items={[
+							{ value: '', label: m.goal_account_none() },
+							...holders.map((a) => ({ value: a.id, label: a.name }))
+						]}
+						value={goal.accountId ?? ''}
+					/>
 					<span class="block text-body-sm text-on-surface-variant">{m.goal_account_hint()}</span>
 				</label>
 				<button
