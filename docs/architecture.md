@@ -112,8 +112,11 @@ Done: auth, settings, capabilities, accounts, categories, transactions (+ monthl
 (list with progress, create, edit, status changes, adding/withdrawing money as earmarks), budgets (monthly envelopes per expense category, grouped into
 50/30/20 buckets, with spending per envelope), AI credentials and parsing. UI: Panel, Movimientos,
 "Record movement", first-account setup, sidebar vaults (active goals), new-vault form, and the
-budgets page with its create/edit form, and the savings goals page (goal cards, a detail page to
-move money, edit and change status, and a balance sheet of assets vs debts).
+budgets page with its create/edit form, the savings goals page (goal cards, a detail page to
+move money, edit and change status, and a balance sheet of assets vs debts), and account terms: an
+account detail page for each product's conditions (E.A. rate stored in ppm, credit limit, billing
+days, minimum payment or installment, loan principal and term, 4x1000 exemption) and its monthly
+fees and insurances, with their yearly cost and how much of it can be cancelled.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
 goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), recurring rules and subscriptions, insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.

@@ -27,6 +27,6 @@ export function toAccountInput(
 		openingBalanceMinor = kind === 'credit_card' || kind === 'loan' ? -parsed : parsed;
 	}
 	return {
-		input: { name, kind, currency, includeInTotals: true, openingBalanceMinor }
+		input: { name, kind, currency, includeInTotals: true, gmfExempt: false, openingBalanceMinor }
 	};
 }

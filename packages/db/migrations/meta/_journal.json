@@ -15,6 +15,13 @@
       "when": 1793801489416,
       "tag": "0001_budget_buckets",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795892139983,
+      "tag": "0002_account_terms",
+      "breakpoints": true
     }
   ]
 }

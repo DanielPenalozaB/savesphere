@@ -22,6 +22,7 @@ const account = (overrides: Partial<Account>): Account => ({
 	kind: 'checking',
 	currency: 'COP',
 	includeInTotals: true,
+	gmfExempt: false,
 	balanceMinor: 0,
 	archivedAt: null,
 	createdAt: '2026-01-01T00:00:00.000Z',

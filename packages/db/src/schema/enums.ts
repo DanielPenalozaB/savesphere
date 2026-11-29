@@ -10,6 +10,7 @@ export const accountKind = pgEnum('account_kind', [
 	'other'
 ]);
 export const categoryKind = pgEnum('category_kind', ['expense', 'income']);
+export const chargeKind = pgEnum('charge_kind', ['fee', 'insurance', 'other']);
 export const transactionKind = pgEnum('transaction_kind', [
 	'expense',
 	'income',
