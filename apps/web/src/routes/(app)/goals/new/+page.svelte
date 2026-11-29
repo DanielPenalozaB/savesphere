@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import { SUPPORTED_CURRENCIES } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import FormError from '#lib/components/form/form-error.svelte';
@@ -60,7 +61,14 @@
 		<div class="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.goal_target()}</span>
-				<input name="target" inputmode="decimal" required placeholder="0" class={inputClass} />
+				<input
+					name="target"
+					use:amountInput={{ locale: data.locale }}
+					inputmode="decimal"
+					required
+					placeholder="0"
+					class={inputClass}
+				/>
 			</label>
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.account_currency()}</span>

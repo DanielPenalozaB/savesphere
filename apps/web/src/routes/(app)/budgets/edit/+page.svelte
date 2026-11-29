@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import { SUPPORTED_CURRENCIES, type BudgetBucket } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -107,6 +108,7 @@
 						</span>
 						<input
 							name="limit:{category.id}"
+							use:amountInput={{ locale: data.locale, currency }}
 							inputmode="decimal"
 							placeholder="0"
 							aria-label={m.budgets_form_limit_label({ category: label })}

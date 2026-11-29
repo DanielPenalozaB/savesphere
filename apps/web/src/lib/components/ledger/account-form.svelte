@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
+	import { page } from '$app/state';
 	import { SUPPORTED_CURRENCIES, type AccountKind } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -83,7 +85,13 @@
 	</div>
 	<label class="block space-y-1">
 		<span class="text-label-lg">{m.account_opening()}</span>
-		<input name="opening" inputmode="decimal" placeholder="0" class={inputClass} />
+		<input
+			name="opening"
+			use:amountInput={{ locale: page.data.locale }}
+			inputmode="decimal"
+			placeholder="0"
+			class={inputClass}
+		/>
 		<span class="block px-4 text-body-sm text-on-surface-variant">{m.account_opening_hint()}</span>
 	</label>
 	<button

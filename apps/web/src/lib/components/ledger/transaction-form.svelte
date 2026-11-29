@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { amountInput } from '#lib/amount-input.ts';
 	import type { Account, Category } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -129,6 +130,7 @@
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				name="amount"
+				use:amountInput={{ locale: page.data.locale, currency: account?.currency }}
 				autofocus
 				inputmode="decimal"
 				autocomplete="off"
@@ -157,6 +159,7 @@
 				<span class="text-label-lg">{m.tx_amount_received()} ({toAccount?.currency})</span>
 				<input
 					name="amountReceived"
+					use:amountInput={{ locale: page.data.locale, currency: toAccount?.currency }}
 					inputmode="decimal"
 					required
 					value={initial?.amountReceived ?? ''}

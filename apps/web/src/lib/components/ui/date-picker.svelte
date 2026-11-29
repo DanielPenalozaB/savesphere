@@ -92,8 +92,9 @@
 	disableDaysOutsideMonth={false}
 	weekdayFormat="short"
 >
-	<div class="space-y-1">
-		<DatePicker.Label class="block text-label-lg">{label}</DatePicker.Label>
+	<div>
+		<!-- Spaced like the other forms' <label><span>, so fields side by side line up. -->
+		<div><DatePicker.Label class="inline text-label-lg">{label}</DatePicker.Label></div>
 		<DatePicker.Input
 			bind:ref={anchor}
 			class="flex w-full items-center rounded-2xl bg-surface-container-low px-4 py-3 text-body-lg text-on-surface transition focus-within:bg-surface-container-lowest focus-within:ring-2 focus-within:ring-primary-container"
@@ -115,13 +116,13 @@
 				</span>
 				<DatePicker.Trigger
 					aria-label={m.date_open_calendar()}
-					class="-my-1 -mr-2 flex size-9 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+					class="-my-2 -mr-2 flex size-9 items-center justify-center rounded-xl text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
 				>
 					<IconCalendar class="size-5" aria-hidden="true" />
 				</DatePicker.Trigger>
 			{/snippet}
 		</DatePicker.Input>
-		{#if hint}<span class="block text-body-sm text-on-surface-variant">{hint}</span>{/if}
+		{#if hint}<span class="mt-1 block text-body-sm text-on-surface-variant">{hint}</span>{/if}
 	</div>
 	<DatePicker.Portal to={layer.portalTo}>
 		<DatePicker.Content
