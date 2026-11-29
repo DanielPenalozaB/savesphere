@@ -6,7 +6,9 @@ import { zonedDate } from '#lib/dates.ts';
 import { formatLocale } from '#lib/locale.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { serverApi } from '#lib/server/api.ts';
+import { toAccountEdit, toAdjustment } from '#lib/server/account-form.ts';
 import { toChargeInput, toTermsInput } from '#lib/server/terms-form.ts';
+import { m } from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
@@ -41,6 +43,45 @@ const chargeId = (data: FormData) => {
 };
 
 export const actions: Actions = {
+	account: async (event) => {
+		const { api, account } = await context(event);
+		const result = toAccountEdit(await event.request.formData());
+		if ('error' in result) return fail(400, { action: 'account' as const, error: result.error });
+		try {
+			await api.patch(`/accounts/${account.id}`, result.input);
+		} catch (cause) {
+			if (cause instanceof ApiError && cause.code === 'CONFLICT') {
+				// Both a duplicate name and a type change after movements are conflicts.
+				const duplicate = cause.message.includes('name');
+				return fail(409, {
+					action: 'account' as const,
+					error: duplicate ? ('duplicate' as const) : ('kind' as const)
+				});
+			}
+			return fail(500, { action: 'account' as const, error: 'generic' as const });
+		}
+		return { action: 'account' as const, saved: true };
+	},
+
+	/** Records the difference between the balance here and what the bank shows. */
+	adjust: async (event) => {
+		const { api, account, locale } = await context(event);
+		const result = toAdjustment(await event.request.formData(), account, locale);
+		if ('error' in result) return fail(400, { action: 'adjust' as const, error: result.error });
+		try {
+			await api.post('/transactions', {
+				kind: 'adjustment',
+				accountId: account.id,
+				amountMinor: result.amountMinor,
+				occurredAt: new Date().toISOString(),
+				description: m.account_adjust_description()
+			});
+		} catch {
+			return fail(500, { action: 'adjust' as const, error: 'generic' as const });
+		}
+		return { action: 'adjust' as const, saved: true };
+	},
+
 	terms: async (event) => {
 		const { api, account, locale } = await context(event);
 		const data = await event.request.formData();

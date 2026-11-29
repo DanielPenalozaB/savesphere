@@ -9,6 +9,7 @@ const goal = (overrides: Partial<Goal>): Goal => ({
 	savedMinor: 560_000_000,
 	currency: 'COP',
 	targetDate: '2027-06-30',
+	accountId: null,
 	status: 'active',
 	icon: null,
 	achievedAt: null,

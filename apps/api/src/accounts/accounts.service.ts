@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Account, CreateAccountInput, UpdateAccountInput } from '@savesphere/contracts';
 import { buildEntries } from '@savesphere/core';
 import { accounts, transactionEntries, transactions, type Database } from '@savesphere/db';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from '../common/app-error.js';
 import { iso, toSafeNumber } from '../common/iso.js';
 import { DB } from '../database/database.module.js';
@@ -80,6 +80,14 @@ export class AccountsService {
 	async update(userId: string, id: string, input: UpdateAccountInput): Promise<Account> {
 		const changes: Partial<typeof accounts.$inferInsert> = {};
 		if (input.name !== undefined) changes.name = input.name;
+		if (input.kind !== undefined) {
+			const current = await this.get(userId, id);
+			if (input.kind !== current.kind) {
+				if (await this.hasMovements(userId, id))
+					throw AppError.conflict('The type can only change before the account has movements');
+				changes.kind = input.kind;
+			}
+		}
 		if (input.includeInTotals !== undefined) changes.includeInTotals = input.includeInTotals;
 		if (input.gmfExempt !== undefined) changes.gmfExempt = input.gmfExempt;
 		if (input.archived !== undefined) changes.archivedAt = input.archived ? new Date() : null;
@@ -100,6 +108,24 @@ export class AccountsService {
 			}
 		}
 		return this.get(userId, id);
+	}
+
+	/** Income, expenses or transfers (opening balances and adjustments don't count). */
+	private async hasMovements(userId: string, accountId: string): Promise<boolean> {
+		const [row] = await this.db
+			.select({ id: transactions.id })
+			.from(transactionEntries)
+			.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
+			.where(
+				and(
+					eq(transactionEntries.userId, userId),
+					eq(transactionEntries.accountId, accountId),
+					isNull(transactions.deletedAt),
+					ne(transactions.kind, 'adjustment')
+				)
+			)
+			.limit(1);
+		return row !== undefined;
 	}
 
 	private query(userId: string, id?: string) {

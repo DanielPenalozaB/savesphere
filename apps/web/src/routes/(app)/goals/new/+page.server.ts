@@ -1,5 +1,6 @@
 import type { UserSettings } from '@savesphere/contracts';
 import { fail, redirect } from '@sveltejs/kit';
+import { ApiError } from '#lib/api/client.ts';
 import { zonedDate } from '#lib/dates.ts';
 import { formatLocale } from '#lib/locale.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -24,7 +25,9 @@ export const actions: Actions = {
 		if ('error' in result) return fail(400, { error: result.error });
 		try {
 			await api.post('/goals', result.input);
-		} catch {
+		} catch (cause) {
+			if (cause instanceof ApiError && cause.code === 'VALIDATION_FAILED')
+				return fail(400, { error: 'account' as const });
 			return fail(500, { error: 'generic' as const });
 		}
 		redirect(303, '/goals');

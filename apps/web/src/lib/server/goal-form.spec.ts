@@ -60,3 +60,33 @@ describe('toAllocationInput', () => {
 		expect(toAllocationInput(form({ amount: '-5' }), 'COP', 'es-CO')).toEqual({ error: 'amount' });
 	});
 });
+
+describe('goal accounts', () => {
+	const pocket = '01a224e3-142c-7efe-8d7d-f20b3ecfd06b';
+
+	it('links a picked account and ignores anything that is not an id', () => {
+		expect(
+			toGoalInput(
+				form({ name: 'Fondo', currency: 'COP', target: '1000', accountId: pocket }),
+				'en',
+				'2026-10-23'
+			)
+		).toMatchObject({ input: { accountId: pocket } });
+		expect(
+			toGoalInput(form({ name: 'Fondo', target: '1000', accountId: 'nope' }), 'en', '2026-10-23')
+		).toMatchObject({ input: { accountId: undefined } });
+	});
+
+	it('passes the source account of a funded deposit or withdrawal', () => {
+		expect(
+			toAllocationInput(
+				form({ amount: '100', direction: 'withdraw', counterAccountId: pocket }),
+				'COP',
+				'en'
+			)
+		).toEqual({ input: { amountMinor: -10_000, counterAccountId: pocket } });
+		expect(toAllocationInput(form({ amount: '100', counterAccountId: '' }), 'COP', 'en')).toEqual({
+			input: { amountMinor: 10_000 }
+		});
+	});
+});

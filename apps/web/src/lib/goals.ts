@@ -80,3 +80,8 @@ export function balanceSheet(accounts: Account[], currency: string): BalanceShee
 		netMinor: assetsMinor - liabilitiesMinor
 	};
 }
+
+/** Accounts that can hold or fund a goal's money: active, not debts, in the goal's currency. */
+export function fundingAccounts(accounts: readonly Account[], currency: string): Account[] {
+	return accounts.filter((a) => !a.archivedAt && a.currency === currency && !isLiability(a));
+}

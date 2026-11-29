@@ -204,3 +204,40 @@ describe('account charges', () => {
 		).rejects.toThrow();
 	});
 });
+
+describe('account edits', () => {
+	let t: TestApp;
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	afterAll(() => t.close());
+
+	it('changes the type only before the account has movements', async () => {
+		const { agent } = await signUp(t.app);
+		const nu = await newAccount(agent, { name: 'Nu', kind: 'checking', openingBalanceMinor: 100 });
+		// The opening balance is an adjustment, so the type can still change.
+		const edited = await agent
+			.patch(`/api/accounts/${nu.id}`)
+			.send({ name: 'Nu tarjeta', kind: 'credit_card' })
+			.expect(200);
+		expect(edited.body.data).toMatchObject({ name: 'Nu tarjeta', kind: 'credit_card' });
+
+		const categories = (await agent.get('/api/categories').expect(200)).body.data as {
+			id: string;
+			kind: string;
+		}[];
+		await agent
+			.post('/api/transactions')
+			.send({
+				kind: 'expense',
+				accountId: nu.id,
+				categoryId: categories.find((c) => c.kind === 'expense')!.id,
+				amountMinor: 5_000,
+				occurredAt: '2026-11-20T15:00:00Z'
+			})
+			.expect(201);
+		await agent.patch(`/api/accounts/${nu.id}`).send({ kind: 'savings' }).expect(409);
+		// Sending the current type is not a change.
+		await agent.patch(`/api/accounts/${nu.id}`).send({ kind: 'credit_card' }).expect(200);
+	});
+});

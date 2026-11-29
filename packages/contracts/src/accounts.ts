@@ -27,6 +27,8 @@ export type CreateAccountInput = z.infer<typeof createAccountSchema>;
 export const updateAccountSchema = z
 	.object({
 		name: z.string().trim().min(1).max(80),
+		/** Only while the account has no income, expense or transfer movements. */
+		kind: accountKind,
 		includeInTotals: z.boolean(),
 		gmfExempt: z.boolean(),
 		archived: z.boolean()

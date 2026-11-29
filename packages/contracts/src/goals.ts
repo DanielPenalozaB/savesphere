@@ -11,7 +11,9 @@ export const createGoalSchema = z.object({
 	name: z.string().trim().min(1).max(80),
 	targetMinor: positiveAmountMinor,
 	currency: currencyCode,
-	targetDate: isoDate.optional()
+	targetDate: isoDate.optional(),
+	/** Savings account that holds the goal's money (same currency, not a debt). */
+	accountId: id.optional()
 });
 export type CreateGoalInput = z.infer<typeof createGoalSchema>;
 
@@ -21,6 +23,8 @@ export const updateGoalSchema = z
 		name: z.string().trim().min(1).max(80),
 		targetMinor: positiveAmountMinor,
 		targetDate: isoDate.nullable(),
+		/** null unlinks the account. */
+		accountId: id.nullable(),
 		status: goalStatus
 	})
 	.partial()
@@ -28,11 +32,14 @@ export const updateGoalSchema = z
 export type UpdateGoalInput = z.infer<typeof updateGoalSchema>;
 
 /**
- * Money set aside for (positive) or taken back from (negative) a goal. Earmarks only: account
- * balances don't change.
+ * Money set aside for (positive) or taken back from (negative) a goal. Without
+ * `counterAccountId` it is an earmark and account balances don't change. With it, the goal
+ * must have a linked account, and a real transfer moves the money from that account into the
+ * goal's account (deposits) or back out to it (withdrawals).
  */
 export const createGoalAllocationSchema = z.object({
 	amountMinor: amountMinor.refine((value) => value !== 0, { message: 'Must not be zero' }),
+	counterAccountId: id.optional(),
 	/** Defaults to today (UTC). */
 	allocatedOn: isoDate.optional(),
 	note: z.string().trim().max(200).optional()
@@ -47,6 +54,7 @@ export const goalSchema = z.object({
 	savedMinor: z.number().int(),
 	currency: currencyCode,
 	targetDate: isoDate.nullable(),
+	accountId: id.nullable(),
 	status: goalStatus,
 	icon: z.string().nullable(),
 	achievedAt: isoDateTime.nullable(),

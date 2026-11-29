@@ -6,6 +6,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Spinner from '#lib/components/spinner.svelte';
 	import { toast } from '#lib/toast.svelte.ts';
+	import { isLiability } from '#lib/goals.ts';
 	import type { GoalFormError } from '#lib/server/goal-form.ts';
 	import type { PageProps } from './$types';
 
@@ -16,8 +17,11 @@
 		name: m.goal_error_name,
 		amount: m.tx_error_amount,
 		date: m.goal_error_date,
+		account: m.goal_error_account,
 		generic: m.goal_error_generic
 	};
+	/** Savings-type accounts; the server checks the currency matches the goal's. */
+	const holders = $derived(data.accounts.filter((a) => !a.archivedAt && !isLiability(a)));
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 </script>
@@ -69,6 +73,18 @@
 			<span class="text-label-lg">{m.goal_date()}</span>
 			<input type="date" name="targetDate" min={data.today} class={inputClass} />
 		</label>
+		{#if holders.length > 0}
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.goal_account()}</span>
+				<select name="accountId" class={inputClass}>
+					<option value="">{m.goal_account_none()}</option>
+					{#each holders as account (account.id)}
+						<option value={account.id}>{account.name} · {account.currency}</option>
+					{/each}
+				</select>
+				<span class="block text-body-sm text-on-surface-variant">{m.goal_account_hint()}</span>
+			</label>
+		{/if}
 		<button
 			type="submit"
 			disabled={busy}
