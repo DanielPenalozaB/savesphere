@@ -45,9 +45,15 @@ describe('toRecurringInput', () => {
 				accountId,
 				categoryId: rentId,
 				cadence: { frequency: 'monthly', interval: 1, dayOfMonth: 5 },
-				startsOn: '2026-12-05'
+				startsOn: '2026-12-05',
+				autoPost: false
 			}
 		});
+	});
+
+	it('reads the automatic recording choice', () => {
+		const result = parse({ ...base, autoPost: 'on' });
+		expect('input' in result && result.input.autoPost).toBe(true);
 	});
 
 	it('reads a twice-yearly bonus and a weekly item', () => {

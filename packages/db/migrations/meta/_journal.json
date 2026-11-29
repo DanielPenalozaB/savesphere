@@ -43,6 +43,13 @@
       "when": 1795981866776,
       "tag": "0005_localize_adjustment_titles",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795989989159,
+      "tag": "0006_recurring_occurrences",
+      "breakpoints": true
     }
   ]
 }

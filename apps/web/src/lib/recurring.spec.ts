@@ -14,6 +14,8 @@ const item = (overrides: Partial<RecurringItem>): RecurringItem => ({
 	startsOn: '2026-01-05',
 	endsOn: null,
 	paused: false,
+	autoPost: false,
+	autoPostFrom: null,
 	isSubscription: false,
 	websiteUrl: null,
 	nextOn: '2026-12-05',

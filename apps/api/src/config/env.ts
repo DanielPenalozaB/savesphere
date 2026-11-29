@@ -20,6 +20,8 @@ const envSchema = z.object({
 	/** Optional instance-wide AI key used when a user has not configured their own. */
 	INSTANCE_AI_PROVIDER: z.enum(['anthropic', 'openai', 'google']).optional(),
 	INSTANCE_AI_KEY: optional,
+	/** How often recurring items set to automatic are recorded, in minutes; 0 turns it off. */
+	RECURRING_SCHEDULER_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
 	TELEGRAM_BOT_TOKEN: optional,
 	WHATSAPP_ACCESS_TOKEN: optional,
 	WHATSAPP_PHONE_NUMBER_ID: optional

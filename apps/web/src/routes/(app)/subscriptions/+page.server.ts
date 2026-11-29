@@ -2,13 +2,17 @@ import type { RecurringItem } from '@savesphere/contracts';
 import { fail } from '@sveltejs/kit';
 import { zonedDate } from '#lib/dates.ts';
 import { serverApi } from '#lib/server/api.ts';
+import { dueActions, loadDue } from '#lib/server/due-actions.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {
 	const { settings } = await event.parent();
 	const today = zonedDate(new Date(), settings.timezone);
-	const items = await serverApi(event).get<RecurringItem[]>(`/recurring?today=${today}`);
-	return { items, today };
+	const [items, { due, recorded }] = await Promise.all([
+		serverApi(event).get<RecurringItem[]>(`/recurring?today=${today}`),
+		loadDue(event, today)
+	]);
+	return { items, today, due, recorded };
 };
 
 const itemId = (data: FormData) => {
@@ -17,6 +21,7 @@ const itemId = (data: FormData) => {
 };
 
 export const actions: Actions = {
+	...dueActions,
 	/** Pauses or resumes an item. */
 	pause: async (event) => {
 		const data = await event.request.formData();

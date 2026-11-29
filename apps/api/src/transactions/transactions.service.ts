@@ -24,6 +24,8 @@ import { pgError, PG_UNIQUE_VIOLATION } from '../database/pg-errors.js';
 import { decodeCursor, encodeCursor } from './cursor.js';
 
 type TransactionRow = typeof transactions.$inferSelect;
+/** The database or an open transaction on it. */
+export type DbExecutor = Pick<Database, 'insert' | 'select' | 'update' | 'delete'>;
 type EntryRow = Pick<
 	typeof transactionEntries.$inferSelect,
 	'transactionId' | 'accountId' | 'amountMinor'
@@ -39,28 +41,8 @@ export class TransactionsService {
 			if (existing) return existing;
 		}
 
-		const draft = await this.toDraft(userId, input);
-		const entries = buildEntries(draft);
-
 		try {
-			const id = await this.db.transaction(async (tx) => {
-				const [row] = await tx
-					.insert(transactions)
-					.values({
-						userId,
-						kind: input.kind,
-						categoryId: 'categoryId' in input ? input.categoryId : null,
-						occurredAt: new Date(input.occurredAt),
-						description: input.description ?? null,
-						note: input.note ?? null,
-						clientRef: input.clientRef ?? null
-					})
-					.returning({ id: transactions.id });
-				await tx
-					.insert(transactionEntries)
-					.values(entries.map((entry) => ({ userId, transactionId: row!.id, ...entry })));
-				return row!.id;
-			});
+			const id = await this.db.transaction((tx) => this.insert(tx, userId, input));
 			return this.get(userId, id);
 		} catch (error) {
 			// Two concurrent retries with the same clientRef: the loser returns the winner's row.
@@ -70,6 +52,37 @@ export class TransactionsService {
 			}
 			throw error;
 		}
+	}
+
+	/**
+	 * Validates and writes a movement inside the caller's database transaction, so other records
+	 * (e.g. a recurring item's due date) commit with it or not at all. Returns its id.
+	 */
+	async insert(
+		tx: DbExecutor,
+		userId: string,
+		input: CreateTransactionInput,
+		links: { recurringRuleId?: string; source?: 'app' | 'recurring' } = {}
+	): Promise<string> {
+		const entries = buildEntries(await this.toDraft(userId, input));
+		const [row] = await tx
+			.insert(transactions)
+			.values({
+				userId,
+				kind: input.kind,
+				categoryId: 'categoryId' in input ? input.categoryId : null,
+				recurringRuleId: links.recurringRuleId ?? null,
+				occurredAt: new Date(input.occurredAt),
+				description: input.description ?? null,
+				note: input.note ?? null,
+				source: links.source ?? 'app',
+				clientRef: input.clientRef ?? null
+			})
+			.returning({ id: transactions.id });
+		await tx
+			.insert(transactionEntries)
+			.values(entries.map((entry) => ({ userId, transactionId: row!.id, ...entry })));
+		return row!.id;
 	}
 
 	async get(userId: string, id: string): Promise<Transaction> {
