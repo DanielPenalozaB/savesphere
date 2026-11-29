@@ -25,6 +25,8 @@
 	import { formatRatePercent, rateInputValue } from '#lib/rates.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { PageProps, SubmitFunction } from './$types';
+	import Select from '#lib/components/ui/select.svelte';
+	import DatePicker from '#lib/components/ui/date-picker.svelte';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state<string | null>(null);
@@ -217,10 +219,13 @@
 						</label>
 						<label class="block space-y-1">
 							<span class="sr-only">{m.account_terms_rate_type()}</span>
-							<select name="rateType" class={inputClass}>
-								<option value="ea">{m.account_terms_rate_ea()}</option>
-								<option value="mv">{m.account_terms_rate_mv()}</option>
-							</select>
+							<Select
+								name="rateType"
+								items={[
+									{ value: 'ea', label: m.account_terms_rate_ea() },
+									{ value: 'mv', label: m.account_terms_rate_mv() }
+								]}
+							/>
 						</label>
 					</div>
 				{/if}
@@ -248,15 +253,12 @@
 				{/if}
 				{#if fields.has('disbursedOn') || fields.has('termMonths')}
 					<div class="grid grid-cols-2 gap-2">
-						<label class="block space-y-1">
-							<span class="text-label-lg">{m.account_terms_disbursed()}</span>
-							<input
-								type="date"
-								name="disbursedOn"
-								value={terms?.disbursedOn ?? ''}
-								class={inputClass}
-							/>
-						</label>
+						<DatePicker
+							label={m.account_terms_disbursed()}
+							name="disbursedOn"
+							value={terms?.disbursedOn ?? ''}
+							locale={data.locale}
+						/>
 						<label class="block space-y-1">
 							<span class="text-label-lg">{m.account_terms_term()}</span>
 							<input
@@ -470,11 +472,13 @@
 				<div class="grid grid-cols-2 gap-2">
 					<label class="block space-y-1">
 						<span class="text-label-lg">{m.account_charge_kind()}</span>
-						<select name="kind" class={inputClass}>
-							{#each Object.entries(chargeKinds) as [value, label] (value)}
-								<option {value}>{label()}</option>
-							{/each}
-						</select>
+						<Select
+							name="kind"
+							items={Object.entries(chargeKinds).map(([value, label]) => ({
+								value,
+								label: label()
+							}))}
+						/>
 					</label>
 					<label class="block space-y-1">
 						<span class="text-label-lg">{m.account_charge_amount()}</span>
@@ -514,11 +518,11 @@
 			</label>
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.account_kind()}</span>
-				<select name="kind" value={account.kind} class={inputClass}>
-					{#each kinds as kind (kind)}
-						<option value={kind}>{accountKindLabels[kind]()}</option>
-					{/each}
-				</select>
+				<Select
+					name="kind"
+					items={kinds.map((kind) => ({ value: kind, label: accountKindLabels[kind]() }))}
+					value={account.kind}
+				/>
 				<span class="block text-body-sm text-on-surface-variant">
 					{m.account_edit_kind_hint()}
 				</span>

@@ -3,6 +3,7 @@ import type {
 	BudgetBucket,
 	BudgetSpending,
 	Category,
+	CategorySystemKey,
 	CreateBudgetInput
 } from '@savesphere/contracts';
 import {
@@ -24,18 +25,18 @@ export const BUCKET_TARGET_PCT: Record<BudgetBucket, number> = {
 	savings: 20
 };
 
-/** Suggested bucket for the starter categories (by their stored English name); "wants" otherwise. */
-const NEEDS = new Set([
-	'Housing',
-	'Food & Groceries',
-	'Transport',
-	'Utilities',
-	'Health',
-	'Education'
+/** Starter categories suggested as "needs"; every other category is suggested as "wants". */
+const NEEDS = new Set<CategorySystemKey>([
+	'housing',
+	'groceries',
+	'transport',
+	'utilities',
+	'health',
+	'education'
 ]);
 
-export function suggestedBucket(category: Pick<Category, 'name'>): BudgetBucket {
-	return NEEDS.has(category.name) ? 'needs' : 'wants';
+export function suggestedBucket(category: Pick<Category, 'systemKey'>): BudgetBucket {
+	return category.systemKey && NEEDS.has(category.systemKey) ? 'needs' : 'wants';
 }
 
 export interface EnvelopeView {

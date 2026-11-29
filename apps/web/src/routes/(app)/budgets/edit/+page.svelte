@@ -11,6 +11,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { PageProps } from './$types';
+	import Select from '#lib/components/ui/select.svelte';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
@@ -80,11 +81,12 @@
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.account_currency()}</span>
 			<!-- A budget's currency is fixed once created. -->
-			<select name="currency" value={currency} disabled={!!data.budget} class={inputClass}>
-				{#each SUPPORTED_CURRENCIES as option (option.code)}
-					<option value={option.code}>{option.code}</option>
-				{/each}
-			</select>
+			<Select
+				name="currency"
+				items={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }))}
+				value={currency}
+				disabled={!!data.budget}
+			/>
 		</label>
 	</div>
 
@@ -114,16 +116,12 @@
 								: ''}
 							class={inputClass}
 						/>
-						<select
+						<Select
 							name="bucket:{category.id}"
 							aria-label={m.budgets_form_bucket_label({ category: label })}
+							items={BUCKETS.map((bucket) => ({ value: bucket, label: bucketLabels[bucket]() }))}
 							value={limit?.bucket ?? suggestedBucket(category)}
-							class={inputClass}
-						>
-							{#each BUCKETS as bucket (bucket)}
-								<option value={bucket}>{bucketLabels[bucket]()}</option>
-							{/each}
-						</select>
+						/>
 					</li>
 				{/each}
 			</ul>

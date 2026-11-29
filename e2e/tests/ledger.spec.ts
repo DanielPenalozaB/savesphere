@@ -9,7 +9,8 @@ test('first account, record movements, see them on the Panel and in Activity', a
 
 	// New users start by creating an account; it also sets the reporting currency.
 	await page.getByLabel('Account name').fill('Main checking');
-	await page.getByLabel('Currency').selectOption('COP');
+	await page.getByLabel('Currency').click();
+	await page.getByRole('option', { name: 'COP' }).click();
 	await page.getByLabel('Current balance').fill('1,000,000');
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page.getByText('Currency: COP')).toBeVisible();

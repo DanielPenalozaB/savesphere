@@ -9,6 +9,8 @@
 	import { isLiability } from '#lib/goals.ts';
 	import type { GoalFormError } from '#lib/server/goal-form.ts';
 	import type { PageProps } from './$types';
+	import Select from '#lib/components/ui/select.svelte';
+	import DatePicker from '#lib/components/ui/date-picker.svelte';
 
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
@@ -62,26 +64,30 @@
 			</label>
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.account_currency()}</span>
-				<select name="currency" value={data.settings.baseCurrency} class={inputClass}>
-					{#each SUPPORTED_CURRENCIES as currency (currency.code)}
-						<option value={currency.code}>{currency.code}</option>
-					{/each}
-				</select>
+				<Select
+					name="currency"
+					items={SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }))}
+					value={data.settings.baseCurrency}
+				/>
 			</label>
 		</div>
-		<label class="block space-y-1">
-			<span class="text-label-lg">{m.goal_date()}</span>
-			<input type="date" name="targetDate" min={data.today} class={inputClass} />
-		</label>
+		<DatePicker
+			label={m.goal_date()}
+			name="targetDate"
+			min={data.today}
+			today={data.today}
+			locale={data.locale}
+		/>
 		{#if holders.length > 0}
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.goal_account()}</span>
-				<select name="accountId" class={inputClass}>
-					<option value="">{m.goal_account_none()}</option>
-					{#each holders as account (account.id)}
-						<option value={account.id}>{account.name} · {account.currency}</option>
-					{/each}
-				</select>
+				<Select
+					name="accountId"
+					items={[
+						{ value: '', label: m.goal_account_none() },
+						...holders.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
+					]}
+				/>
 				<span class="block text-body-sm text-on-surface-variant">{m.goal_account_hint()}</span>
 			</label>
 		{/if}

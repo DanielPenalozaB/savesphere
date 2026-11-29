@@ -17,7 +17,7 @@
 
 <article
 	class={[
-		'flex flex-col justify-between gap-3 rounded-3xl p-4 md:gap-4 md:rounded-card md:p-6',
+		'flex min-w-0 flex-col justify-between gap-3 rounded-3xl p-4 md:gap-4 md:rounded-card md:p-6',
 		variant === 'dark'
 			? 'bg-inverse-surface text-inverse-on-surface shadow-xl'
 			: 'bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)]'
@@ -44,10 +44,11 @@
 			<Icon class="size-5" aria-hidden="true" />
 		</span>
 	</header>
-	<div>
-		<!-- Sized so a full COP amount fits a half-width phone card without breaking mid-number. -->
+	<div class="@container min-w-0">
+		<!-- Fits the card: the longer the amount ("-$ 29.899.520,66"), the smaller it gets. -->
 		<p
-			class="font-display text-headline-md whitespace-nowrap tabular-nums sm:text-headline-lg xl:text-[2rem] xl:leading-10"
+			class="font-display text-[clamp(1.125rem,calc(170cqi/var(--chars)),2rem)] leading-tight font-semibold whitespace-nowrap tabular-nums"
+			style:--chars={Math.max(value.length, 8)}
 		>
 			{value}
 		</p>

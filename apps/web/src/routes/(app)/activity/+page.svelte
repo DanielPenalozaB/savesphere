@@ -21,6 +21,7 @@
 	import { monthLabel, totalsIn } from '#lib/summary.ts';
 	import { describeTransaction } from '#lib/transactions.ts';
 	import type { PageProps } from './$types';
+	import Select from '#lib/components/ui/select.svelte';
 
 	let { data }: PageProps = $props();
 
@@ -131,43 +132,48 @@
 			{/if}
 		</div>
 
+		<!-- One row: the type as a segmented control, then the account. Scrolls sideways on phones. -->
 		<div
-			class="-mx-4 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+			class="-mx-4 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0"
 		>
-			{#each kinds as kind (kind.value)}
-				{@const active = data.filters.kind === kind.value}
-				<a
-					href={activityHref({ kind: kind.value, cursor: null })}
-					aria-current={active ? 'true' : undefined}
-					class={[
-						chip,
-						'shrink-0',
-						active
-							? 'bg-primary-container text-on-primary'
-							: 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'
-					]}
-				>
-					{kind.label()}
-				</a>
-			{/each}
+			<nav
+				aria-label={m.activity_filter_kind()}
+				class="flex shrink-0 gap-0.5 rounded-xl bg-surface-container-low p-1"
+			>
+				{#each kinds as kind (kind.value)}
+					{@const active = data.filters.kind === kind.value}
+					<a
+						href={activityHref({ kind: kind.value, cursor: null })}
+						aria-current={active ? 'true' : undefined}
+						class={[
+							'rounded-lg px-3 py-1.5 text-label-lg whitespace-nowrap transition-colors',
+							active
+								? 'bg-surface-container-lowest text-primary shadow-sm'
+								: 'text-on-surface-variant hover:text-on-surface'
+						]}
+					>
+						{kind.label()}
+					</a>
+				{/each}
+			</nav>
 			{#if data.accounts.length > 1}
 				<form method="GET" class="contents">
 					<input type="hidden" name="month" value={formatMonthParam(data.month)} />
 					{#if data.filters.kind}<input type="hidden" name="kind" value={data.filters.kind} />{/if}
 					<label class="sr-only" for="account-filter">{m.activity_filter_account()}</label>
-					<select
+					<Select
 						id="account-filter"
 						name="account"
+						size="sm"
+						class="w-48 shrink-0"
+						items={[
+							{ value: '', label: m.activity_filter_all_accounts() },
+							...data.accounts.map((a) => ({ value: a.id, label: a.name }))
+						]}
 						value={data.filters.accountId ?? ''}
-						onchange={(event) =>
-							goto(activityHref({ account: event.currentTarget.value || null, cursor: null }))}
-						class="rounded-2xl border-0 bg-surface-container-low py-2 pr-9 pl-4 text-label-lg text-on-surface-variant focus:ring-2 focus:ring-primary-container"
-					>
-						<option value="">{m.activity_filter_all_accounts()}</option>
-						{#each data.accounts as account (account.id)}
-							<option value={account.id}>{account.name}</option>
-						{/each}
-					</select>
+						onValueChange={(account) =>
+							goto(activityHref({ account: account || null, cursor: null }))}
+					/>
 					<noscript><button type="submit" class={chip}>OK</button></noscript>
 				</form>
 			{/if}

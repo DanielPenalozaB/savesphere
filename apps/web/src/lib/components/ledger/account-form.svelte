@@ -8,6 +8,7 @@
 	import Spinner from '#lib/components/spinner.svelte';
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { AccountFormError } from '#lib/server/account-form.ts';
+	import Select from '#lib/components/ui/select.svelte';
 
 	interface Props {
 		defaultCurrency: string;
@@ -33,6 +34,7 @@
 		duplicate: m.account_error_duplicate,
 		generic: m.account_error_generic
 	};
+	const currencyItems = SUPPORTED_CURRENCIES.map((c) => ({ value: c.code, label: c.code }));
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 </script>
@@ -69,19 +71,14 @@
 	<div class="grid gap-4 sm:grid-cols-2">
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.account_kind()}</span>
-			<select name="kind" class={inputClass}>
-				{#each kinds as kind (kind)}
-					<option value={kind}>{accountKindLabels[kind]()}</option>
-				{/each}
-			</select>
+			<Select
+				name="kind"
+				items={kinds.map((kind) => ({ value: kind, label: accountKindLabels[kind]() }))}
+			/>
 		</label>
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.account_currency()}</span>
-			<select name="currency" class={inputClass} value={defaultCurrency}>
-				{#each SUPPORTED_CURRENCIES as currency (currency.code)}
-					<option value={currency.code}>{currency.code}</option>
-				{/each}
-			</select>
+			<Select name="currency" items={currencyItems} value={defaultCurrency} />
 		</label>
 	</div>
 	<label class="block space-y-1">

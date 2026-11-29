@@ -1,12 +1,15 @@
 <script lang="ts">
 	import type { Account, Category, RecurringItem, RecurringKind } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
+	import { categoryLabel, sortCategories } from '#lib/categories.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { RecurringFormError } from '#lib/server/recurring-form.ts';
 	import { toast } from '#lib/toast.svelte.ts';
+	import Select from '#lib/components/ui/select.svelte';
+	import DatePicker from '#lib/components/ui/date-picker.svelte';
 
 	interface Props {
 		/** The item being edited; omitted when creating one. */
@@ -29,7 +32,12 @@
 	let frequency = $state(item?.cadence.frequency ?? 'monthly');
 	let busy = $state(false);
 
-	const kindCategories = $derived(categories.filter((c) => c.kind === kind));
+	const kindCategories = $derived(
+		sortCategories(
+			categories.filter((c) => c.kind === kind),
+			locale
+		)
+	);
 	const months = $derived(
 		Array.from({ length: 12 }, (_, index) => ({
 			value: index + 1,
@@ -132,31 +140,21 @@
 			<span class="text-label-lg">
 				{kind === 'income' ? m.recurring_account_income() : m.recurring_account()}
 			</span>
-			<select
+			<Select
 				name="accountId"
-				required
+				items={accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))}
 				value={item?.accountId ?? accounts[0]?.id}
-				class={inputClass}
-			>
-				{#each accounts as account (account.id)}
-					<option value={account.id}>{account.name} · {account.currency}</option>
-				{/each}
-			</select>
+			/>
 		</label>
 	</div>
 
 	<label class="block space-y-1">
 		<span class="text-label-lg">{m.recurring_category()}</span>
-		<select
+		<Select
 			name="categoryId"
-			required
+			items={kindCategories.map((c) => ({ value: c.id, label: categoryLabel(c) }))}
 			value={item?.kind === kind ? item.categoryId : kindCategories[0]?.id}
-			class={inputClass}
-		>
-			{#each kindCategories as category (category.id)}
-				<option value={category.id}>{category.name}</option>
-			{/each}
-		</select>
+		/>
 		{#if kind === 'expense'}
 			<span class="block text-body-sm text-on-surface-variant">{m.recurring_category_hint()}</span>
 		{/if}
@@ -165,11 +163,15 @@
 	<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]">
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.recurring_frequency()}</span>
-			<select name="frequency" bind:value={frequency} class={inputClass}>
-				<option value="monthly">{m.recurring_frequency_monthly()}</option>
-				<option value="yearly">{m.recurring_frequency_yearly()}</option>
-				<option value="weekly">{m.recurring_frequency_weekly()}</option>
-			</select>
+			<Select
+				name="frequency"
+				items={[
+					{ value: 'monthly', label: m.recurring_frequency_monthly() },
+					{ value: 'yearly', label: m.recurring_frequency_yearly() },
+					{ value: 'weekly', label: m.recurring_frequency_weekly() }
+				]}
+				bind:value={frequency}
+			/>
 		</label>
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.recurring_interval()}</span>
@@ -185,17 +187,15 @@
 	{#if frequency === 'weekly'}
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.recurring_weekday()}</span>
-			<select
+			<Select
 				name="weekday"
-				value={item?.cadence.frequency === 'weekly'
-					? item.cadence.weekday
-					: new Date(`${today}T00:00:00Z`).getUTCDay()}
-				class={inputClass}
-			>
-				{#each weekdays as weekday (weekday.value)}
-					<option value={weekday.value}>{weekday.label}</option>
-				{/each}
-			</select>
+				items={weekdays.map((w) => ({ value: String(w.value), label: w.label }))}
+				value={String(
+					item?.cadence.frequency === 'weekly'
+						? item.cadence.weekday
+						: new Date(`${today}T00:00:00Z`).getUTCDay()
+				)}
+			/>
 		</label>
 	{:else}
 		<label class="block space-y-1">
@@ -227,21 +227,22 @@
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-2">
-		<label class="block space-y-1">
-			<span class="text-label-lg">{m.recurring_starts()}</span>
-			<input
-				type="date"
-				name="startsOn"
-				required
-				value={item?.startsOn ?? today}
-				class={inputClass}
-			/>
-		</label>
-		<label class="block space-y-1">
-			<span class="text-label-lg">{m.recurring_ends()}</span>
-			<input type="date" name="endsOn" value={item?.endsOn ?? ''} class={inputClass} />
-			<span class="block text-body-sm text-on-surface-variant">{m.recurring_ends_hint()}</span>
-		</label>
+		<DatePicker
+			label={m.recurring_starts()}
+			name="startsOn"
+			value={item?.startsOn ?? today}
+			{today}
+			{locale}
+			required
+		/>
+		<DatePicker
+			label={m.recurring_ends()}
+			name="endsOn"
+			value={item?.endsOn ?? ''}
+			hint={m.recurring_ends_hint()}
+			{today}
+			{locale}
+		/>
 	</div>
 
 	<button

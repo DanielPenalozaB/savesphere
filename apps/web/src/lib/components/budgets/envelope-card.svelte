@@ -7,7 +7,7 @@
 
 	interface Props {
 		envelope: EnvelopeView;
-		category: Pick<Category, 'name' | 'icon'> | undefined;
+		category: Pick<Category, 'name' | 'icon' | 'systemKey'> | undefined;
 		currency: string;
 		locale: string;
 	}
