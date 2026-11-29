@@ -11,6 +11,7 @@ import { buildEntries, type TransactionDraft } from '@savesphere/core';
 import {
 	accounts,
 	categories,
+	goalAllocations,
 	transactionEntries,
 	transactions,
 	type Database
@@ -186,19 +187,28 @@ export class TransactionsService {
 		};
 	}
 
+	/**
+	 * Soft-deletes a movement. A transfer that funded a savings goal takes its goal allocation
+	 * with it, so the goal never counts money that didn't move.
+	 */
 	async remove(userId: string, id: string): Promise<void> {
-		const deleted = await this.db
-			.update(transactions)
-			.set({ deletedAt: new Date() })
-			.where(
-				and(
-					eq(transactions.userId, userId),
-					eq(transactions.id, id),
-					isNull(transactions.deletedAt)
+		await this.db.transaction(async (tx) => {
+			const deleted = await tx
+				.update(transactions)
+				.set({ deletedAt: new Date() })
+				.where(
+					and(
+						eq(transactions.userId, userId),
+						eq(transactions.id, id),
+						isNull(transactions.deletedAt)
+					)
 				)
-			)
-			.returning({ id: transactions.id });
-		if (deleted.length === 0) throw AppError.notFound('Transaction');
+				.returning({ id: transactions.id });
+			if (deleted.length === 0) throw AppError.notFound('Transaction');
+			await tx
+				.delete(goalAllocations)
+				.where(and(eq(goalAllocations.userId, userId), eq(goalAllocations.transactionId, id)));
+		});
 	}
 
 	/** Checks ownership, category kind and currencies, then maps the request to a ledger draft. */

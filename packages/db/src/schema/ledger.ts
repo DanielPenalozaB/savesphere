@@ -137,12 +137,18 @@ export const categories = pgTable(
 		name: text('name').notNull(),
 		icon: text('icon'),
 		color: text('color'),
+		/**
+		 * Marks a built-in category the app relies on, independent of its (renamable) name:
+		 * 'subscriptions' = recurring expenses in it are subscriptions.
+		 */
+		systemKey: text('system_key'),
 		archivedAt: timestamptz('archived_at'),
 		createdAt: createdAt()
 	},
 	(t) => [
 		unique('categories_user_id_id_key').on(t.userId, t.id),
 		unique('categories_user_parent_name_key').on(t.userId, t.parentId, t.name).nullsNotDistinct(),
+		unique('categories_user_system_key_key').on(t.userId, t.systemKey),
 		foreignKey({
 			name: 'categories_parent_fk',
 			columns: [t.userId, t.parentId],

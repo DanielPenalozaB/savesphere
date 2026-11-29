@@ -32,7 +32,7 @@ export const DEFAULT_CATEGORIES = {
 		{ name: 'Health', icon: 'heart-pulse' },
 		{ name: 'Entertainment', icon: 'film' },
 		{ name: 'Shopping', icon: 'shopping-bag' },
-		{ name: 'Subscriptions', icon: 'repeat' },
+		{ name: 'Subscriptions', icon: 'repeat', systemKey: 'subscriptions' },
 		{ name: 'Education', icon: 'graduation-cap' },
 		{ name: 'Other', icon: 'circle-ellipsis' }
 	],

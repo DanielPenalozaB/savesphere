@@ -51,11 +51,15 @@ export const actions: Actions = {
 			await api.patch(`/accounts/${account.id}`, result.input);
 		} catch (cause) {
 			if (cause instanceof ApiError && cause.code === 'CONFLICT') {
-				// Both a duplicate name and a type change after movements are conflicts.
-				const duplicate = cause.message.includes('name');
+				const reason = (cause.details as { reason?: string } | undefined)?.reason;
 				return fail(409, {
 					action: 'account' as const,
-					error: duplicate ? ('duplicate' as const) : ('kind' as const)
+					error:
+						reason === 'goals'
+							? ('goals' as const)
+							: reason === 'movements'
+								? ('kind' as const)
+								: ('duplicate' as const)
 				});
 			}
 			return fail(500, { action: 'account' as const, error: 'generic' as const });

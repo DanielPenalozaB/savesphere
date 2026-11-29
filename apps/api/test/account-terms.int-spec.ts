@@ -237,6 +237,19 @@ describe('account edits', () => {
 			})
 			.expect(201);
 		await agent.patch(`/api/accounts/${nu.id}`).send({ kind: 'savings' }).expect(409);
+		// A savings goal held in an account keeps it from becoming a debt.
+		const pocket = await newAccount(agent, { name: 'Bolsillo', kind: 'savings' });
+		await agent
+			.post('/api/goals')
+			.send({ name: 'Carro', targetMinor: 100, currency: 'COP', accountId: pocket.id })
+			.expect(201);
+		const blocked = await agent
+			.patch(`/api/accounts/${pocket.id}`)
+			.send({ kind: 'credit_card' })
+			.expect(409);
+		expect(blocked.body.error.details).toEqual({ reason: 'goals' });
+		await agent.patch(`/api/accounts/${pocket.id}`).send({ kind: 'investment' }).expect(200);
+
 		// Sending the current type is not a change.
 		await agent.patch(`/api/accounts/${nu.id}`).send({ kind: 'credit_card' }).expect(200);
 	});

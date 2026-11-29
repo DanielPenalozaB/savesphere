@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Account, CreateAccountInput, UpdateAccountInput } from '@savesphere/contracts';
 import { buildEntries } from '@savesphere/core';
-import { accounts, transactionEntries, transactions, type Database } from '@savesphere/db';
+import { accounts, goals, transactionEntries, transactions, type Database } from '@savesphere/db';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { AppError } from '../common/app-error.js';
 import { iso, toSafeNumber } from '../common/iso.js';
@@ -9,6 +9,9 @@ import { DB } from '../database/database.module.js';
 import { pgError, PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '../database/pg-errors.js';
 
 type AccountRow = typeof accounts.$inferSelect;
+
+/** Debts can't hold savings goals. */
+const DEBT_KINDS = new Set<string>(['credit_card', 'loan']);
 
 /** Balances are always derived from ledger entries, never stored. */
 const balance =
@@ -84,7 +87,13 @@ export class AccountsService {
 			const current = await this.get(userId, id);
 			if (input.kind !== current.kind) {
 				if (await this.hasMovements(userId, id))
-					throw AppError.conflict('The type can only change before the account has movements');
+					throw AppError.conflict('The type can only change before the account has movements', {
+						reason: 'movements'
+					});
+				if (DEBT_KINDS.has(input.kind) && (await this.holdsGoals(userId, id)))
+					throw AppError.conflict('A savings goal is linked to this account; unlink it first', {
+						reason: 'goals'
+					});
 				changes.kind = input.kind;
 			}
 		}
@@ -108,6 +117,15 @@ export class AccountsService {
 			}
 		}
 		return this.get(userId, id);
+	}
+
+	private async holdsGoals(userId: string, accountId: string): Promise<boolean> {
+		const [row] = await this.db
+			.select({ id: goals.id })
+			.from(goals)
+			.where(and(eq(goals.userId, userId), eq(goals.accountId, accountId)))
+			.limit(1);
+		return row !== undefined;
 	}
 
 	/** Income, expenses or transfers (opening balances and adjustments don't count). */

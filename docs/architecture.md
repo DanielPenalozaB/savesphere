@@ -120,7 +120,11 @@ fees and insurances, with their yearly cost and how much of it can be cancelled.
 linked to a savings account; adding or taking out money with a source account records a real
 transfer (linked from the allocation), while money added without one stays an earmark. Accounts
 can be renamed, change type before they have movements, and be brought in line with the bank
-with a balance adjustment.
+with a balance adjustment. Recurring items (fixed income and expenses, and subscriptions as a
+flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
+weekly, monthly, or specific months a year; missing days fall on the month's last day). The
+Subscriptions page shows their monthly and yearly cost, the share of recurring income they take,
+the next 15 days and the cost per paying account. Nothing is posted automatically yet.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
-goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), recurring rules and subscriptions, insights and reports (BullMQ
+goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), the cash-flow projection, posting recurring items (scheduler), insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.
