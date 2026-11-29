@@ -116,7 +116,11 @@ budgets page with its create/edit form, the savings goals page (goal cards, a de
 move money, edit and change status, and a balance sheet of assets vs debts), and account terms: an
 account detail page for each product's conditions (E.A. rate stored in ppm, credit limit, billing
 days, minimum payment or installment, loan principal and term, 4x1000 exemption) and its monthly
-fees and insurances, with their yearly cost and how much of it can be cancelled.
+fees and insurances, with their yearly cost and how much of it can be cancelled. Goals can be
+linked to a savings account; adding or taking out money with a source account records a real
+transfer (linked from the allocation), while money added without one stays an earmark. Accounts
+can be renamed, change type before they have movements, and be brought in line with the bank
+with a balance adjustment.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
 goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), recurring rules and subscriptions, insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.

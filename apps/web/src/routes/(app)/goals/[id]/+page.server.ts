@@ -42,7 +42,10 @@ export const actions: Actions = {
 			});
 		} catch (cause) {
 			if (cause instanceof ApiError && cause.code === 'VALIDATION_FAILED')
-				return fail(400, { action: 'money' as const, error: 'withdraw' as const });
+				return fail(400, {
+					action: 'money' as const,
+					error: result.input.counterAccountId ? ('account' as const) : ('withdraw' as const)
+				});
 			if (cause instanceof ApiError && cause.code === 'CONFLICT')
 				return fail(409, { action: 'money' as const, error: 'abandoned' as const });
 			return fail(500, { action: 'money' as const, error: 'generic' as const });
@@ -69,9 +72,12 @@ export const actions: Actions = {
 			await api.patch(`/goals/${goal.id}`, {
 				name: result.input.name,
 				targetMinor: result.input.targetMinor,
-				targetDate: result.input.targetDate ?? null
+				targetDate: result.input.targetDate ?? null,
+				accountId: result.input.accountId ?? null
 			});
-		} catch {
+		} catch (cause) {
+			if (cause instanceof ApiError && cause.code === 'VALIDATION_FAILED')
+				return fail(400, { action: 'update' as const, error: 'account' as const });
 			return fail(500, { action: 'update' as const, error: 'generic' as const });
 		}
 		return { action: 'update' as const, saved: true };

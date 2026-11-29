@@ -1,4 +1,5 @@
 import { goalAllocations } from '@savesphere/db';
+import { eq } from 'drizzle-orm';
 import { createTestApp, signUp, type TestApp } from './helpers/app.js';
 
 describe('goals', () => {
@@ -132,5 +133,119 @@ describe('goal updates and allocations', () => {
 		expect((await owner.agent.get(`/api/goals/${id}`).expect(200)).body.data.name).toBe(
 			'Viaje a Kioto'
 		);
+	});
+});
+
+describe('goals funded from accounts', () => {
+	let t: TestApp;
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	afterAll(() => t.close());
+
+	type Agent = Awaited<ReturnType<typeof signUp>>['agent'];
+
+	async function account(agent: Agent, name: string, kind = 'savings', currency = 'COP') {
+		const response = await agent
+			.post('/api/accounts')
+			.send({ name, kind, currency, openingBalanceMinor: kind === 'loan' ? -100 : 500_000_000 })
+			.expect(201);
+		return response.body.data.id as string;
+	}
+	const balance = async (agent: Agent, id: string) =>
+		(await agent.get(`/api/accounts/${id}`).expect(200)).body.data.balanceMinor as number;
+
+	it('links a goal to a savings account in its currency', async () => {
+		const { agent } = await signUp(t.app);
+		const pocket = await account(agent, 'Bolsillo');
+		const usd = await account(agent, 'Dólares', 'savings', 'USD');
+		const loan = await account(agent, 'Crédito', 'loan');
+
+		const goal = await agent
+			.post('/api/goals')
+			.send({ name: 'Emergencias', targetMinor: 1_000_000_000, currency: 'COP', accountId: pocket })
+			.expect(201);
+		expect(goal.body.data.accountId).toBe(pocket);
+		const id = goal.body.data.id as string;
+
+		await agent.patch(`/api/goals/${id}`).send({ accountId: usd }).expect(422);
+		await agent.patch(`/api/goals/${id}`).send({ accountId: loan }).expect(422);
+		const unlinked = await agent.patch(`/api/goals/${id}`).send({ accountId: null }).expect(200);
+		expect(unlinked.body.data.accountId).toBeNull();
+	});
+
+	it('moves money for real when a source account is given', async () => {
+		const { agent, userId } = await signUp(t.app);
+		const payroll = await account(agent, 'Nómina', 'checking');
+		const pocket = await account(agent, 'Bolsillo');
+		const goal = await agent
+			.post('/api/goals')
+			.send({ name: 'Emergencias', targetMinor: 1_000_000_000, currency: 'COP', accountId: pocket })
+			.expect(201);
+		const id = goal.body.data.id as string;
+
+		const deposit = await agent
+			.post(`/api/goals/${id}/allocations`)
+			.send({ amountMinor: 160_000_000, counterAccountId: payroll })
+			.expect(201);
+		expect(deposit.body.data.savedMinor).toBe(160_000_000);
+		expect(await balance(agent, payroll)).toBe(340_000_000);
+		expect(await balance(agent, pocket)).toBe(660_000_000);
+
+		await agent
+			.post(`/api/goals/${id}/allocations`)
+			.send({ amountMinor: -60_000_000, counterAccountId: payroll })
+			.expect(201);
+		expect(await balance(agent, payroll)).toBe(400_000_000);
+		expect(await balance(agent, pocket)).toBe(600_000_000);
+
+		// Each funded allocation points at its transfer.
+		const rows = await t.db.db
+			.select()
+			.from(goalAllocations)
+			.where(eq(goalAllocations.userId, userId));
+		expect(rows.every((row) => row.transactionId !== null)).toBe(true);
+		const transfers = (await agent.get('/api/transactions?kind=transfer').expect(200)).body.data;
+		expect(transfers.items).toHaveLength(2);
+
+		// An earmark (no source) still leaves balances alone.
+		await agent.post(`/api/goals/${id}/allocations`).send({ amountMinor: 1_000 }).expect(201);
+		expect(await balance(agent, pocket)).toBe(600_000_000);
+	});
+
+	it('rejects funding that cannot be a valid transfer', async () => {
+		const owner = await signUp(t.app);
+		const payroll = await account(owner.agent, 'Nómina', 'checking');
+		const pocket = await account(owner.agent, 'Bolsillo');
+		const usd = await account(owner.agent, 'Dólares', 'savings', 'USD');
+		const unlinked = await owner.agent
+			.post('/api/goals')
+			.send({ name: 'Viaje', targetMinor: 1_000_000, currency: 'COP' })
+			.expect(201);
+		const linked = await owner.agent
+			.post('/api/goals')
+			.send({ name: 'Carro', targetMinor: 1_000_000, currency: 'COP', accountId: pocket })
+			.expect(201);
+		const fund = (goalId: string, counterAccountId: string) =>
+			owner.agent
+				.post(`/api/goals/${goalId}/allocations`)
+				.send({ amountMinor: 1_000, counterAccountId });
+
+		await fund(unlinked.body.data.id, payroll).expect(422);
+		await fund(linked.body.data.id, pocket).expect(422);
+		await fund(linked.body.data.id, usd).expect(422);
+
+		const other = await signUp(t.app);
+		const foreign = await account(other.agent, 'Ajena');
+		await fund(linked.body.data.id, foreign).expect(422);
+		await owner.agent
+			.post('/api/goals')
+			.send({ name: 'X', targetMinor: 1, currency: 'COP', accountId: foreign })
+			.expect(422);
+
+		// Nothing moved and nothing was saved.
+		expect(await balance(owner.agent, payroll)).toBe(500_000_000);
+		const goal = await owner.agent.get(`/api/goals/${linked.body.data.id}`).expect(200);
+		expect(goal.body.data.savedMinor).toBe(0);
 	});
 });

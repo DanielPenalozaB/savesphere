@@ -5,7 +5,15 @@ import {
 } from '@savesphere/contracts';
 import { parseAmount } from '#lib/money.ts';
 
-export type GoalFormError = 'name' | 'amount' | 'date' | 'generic';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An account id picked in a select, or undefined for "none". */
+function accountField(data: FormData, name: string): string | undefined {
+	const value = data.get(name);
+	return typeof value === 'string' && UUID.test(value) ? value : undefined;
+}
+
+export type GoalFormError = 'name' | 'amount' | 'date' | 'account' | 'generic';
 
 export function toGoalInput(
 	data: FormData,
@@ -27,12 +35,23 @@ export function toGoalInput(
 	if (targetDate && (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || targetDate <= today)) {
 		return { error: 'date' };
 	}
-	return { input: { name, currency, targetMinor, targetDate: targetDate || undefined } };
+	return {
+		input: {
+			name,
+			currency,
+			targetMinor,
+			targetDate: targetDate || undefined,
+			accountId: accountField(data, 'accountId')
+		}
+	};
 }
 
 export type AllocationFormError = 'amount';
 
-/** "Add money" / "Take money out": a positive amount and a direction, in the goal's currency. */
+/**
+ * "Add money" / "Take money out": a positive amount and a direction, in the goal's currency, and
+ * optionally the account the money comes from or goes back to.
+ */
 export function toAllocationInput(
 	data: FormData,
 	currency: string,
@@ -45,9 +64,11 @@ export function toAllocationInput(
 	const amount = parseAmount(text('amount'), currency, locale);
 	if (amount === null) return { error: 'amount' };
 	const note = text('note');
+	const counterAccountId = accountField(data, 'counterAccountId');
 	return {
 		input: {
 			amountMinor: text('direction') === 'withdraw' ? -amount : amount,
+			...(counterAccountId && { counterAccountId }),
 			...(note && { note: note.slice(0, 200) })
 		}
 	};

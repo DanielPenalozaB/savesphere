@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ChargeKind } from '@savesphere/contracts';
+	import type { AccountKind, ChargeKind } from '@savesphere/contracts';
 	import { chargeCosts, hasGmfExemptionConflict, monthlyFromAnnualPpm } from '@savesphere/core';
 	import IconBack from '~icons/material-symbols/arrow-back';
 	import IconDelete from '~icons/material-symbols/delete-outline';
@@ -64,6 +64,24 @@
 		amount: m.tx_error_amount,
 		generic: m.account_charge_error_generic
 	};
+	const accountErrors = {
+		name: m.account_error_name,
+		duplicate: m.account_error_duplicate,
+		kind: m.account_edit_error_kind,
+		generic: m.account_edit_error_generic
+	};
+	const adjustErrors = {
+		amount: m.tx_error_amount,
+		same: m.account_adjust_error_same,
+		generic: m.account_adjust_error_generic
+	};
+	const accountError = $derived(
+		form?.action === 'account' && 'error' in form && form.error ? accountErrors[form.error]() : null
+	);
+	const adjustError = $derived(
+		form?.action === 'adjust' && 'error' in form && form.error ? adjustErrors[form.error]() : null
+	);
+	const kinds = Object.keys(accountKindLabels) as AccountKind[];
 	const termsError = $derived(
 		form?.action === 'terms' && 'error' in form && form.error ? termsErrors[form.error]() : null
 	);
@@ -477,4 +495,77 @@
 			</form>
 		</section>
 	{/if}
+</div>
+
+<div class="mt-6 grid gap-6 lg:grid-cols-2">
+	<section class="card" aria-labelledby="account-title">
+		<h2 id="account-title" class="text-title-lg mb-4">{m.account_edit_title()}</h2>
+		<form
+			method="POST"
+			action="?/account"
+			class="space-y-4"
+			use:enhance={submit('account', m.account_edit_saved)}
+		>
+			{#if accountError}<FormError message={accountError} />{/if}
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.account_name()}</span>
+				<input name="name" required maxlength="80" value={account.name} class={inputClass} />
+			</label>
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.account_kind()}</span>
+				<select name="kind" value={account.kind} class={inputClass}>
+					{#each kinds as kind (kind)}
+						<option value={kind}>{accountKindLabels[kind]()}</option>
+					{/each}
+				</select>
+				<span class="block text-body-sm text-on-surface-variant">
+					{m.account_edit_kind_hint()}
+				</span>
+			</label>
+			<label class="flex items-center gap-3">
+				<input
+					type="checkbox"
+					name="includeInTotals"
+					checked={account.includeInTotals}
+					class="size-5 rounded accent-primary"
+				/>
+				<span class="text-body-md">{m.account_edit_include()}</span>
+			</label>
+			<button
+				type="submit"
+				disabled={busy !== null}
+				aria-busy={busy === 'account'}
+				class={primaryButton}
+			>
+				{#if busy === 'account'}<Spinner />{/if}{m.account_edit_save()}
+			</button>
+		</form>
+	</section>
+
+	<section class="card" aria-labelledby="adjust-title">
+		<h2 id="adjust-title" class="text-title-lg">{m.account_adjust_title()}</h2>
+		<p class="mb-4 text-body-sm text-on-surface-variant">{m.account_adjust_intro()}</p>
+		<form
+			method="POST"
+			action="?/adjust"
+			class="space-y-4"
+			use:enhance={submit('adjust', m.account_adjust_saved, true)}
+		>
+			{#if adjustError}<FormError message={adjustError} />{/if}
+			<label class="block space-y-1">
+				<span class="text-label-lg">
+					{debt ? m.account_adjust_owed() : m.account_adjust_balance()} ({account.currency})
+				</span>
+				<input name="balance" inputmode="decimal" required placeholder="0" class={inputClass} />
+			</label>
+			<button
+				type="submit"
+				disabled={busy !== null}
+				aria-busy={busy === 'adjust'}
+				class={primaryButton}
+			>
+				{#if busy === 'adjust'}<Spinner />{/if}{m.account_adjust_save()}
+			</button>
+		</form>
+	</section>
 </div>

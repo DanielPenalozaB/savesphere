@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
-	import { goalProgress } from '#lib/goals.ts';
+	import { fundingAccounts, goalProgress } from '#lib/goals.ts';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { toast } from '#lib/toast.svelte.ts';
@@ -18,6 +18,11 @@
 	const goal = $derived(data.goal);
 	const progress = $derived(goalProgress(goal, data.today));
 	const money = (minor: number) => formatMoney(minor, goal.currency, data.locale);
+	/** Accounts that can hold the goal's money. */
+	const holders = $derived(fundingAccounts(data.accounts, goal.currency));
+	const holder = $derived(holders.find((a) => a.id === goal.accountId) ?? null);
+	/** Where money can come from or go back to: every other holder account. */
+	const counterparts = $derived(holders.filter((a) => a.id !== goal.accountId));
 	const percent = $derived(
 		new Intl.NumberFormat(data.locale, { style: 'percent', maximumFractionDigits: 1 }).format(
 			progress.permille / 1000
@@ -48,12 +53,14 @@
 		amount: m.tx_error_amount,
 		withdraw: m.goal_error_withdraw,
 		abandoned: m.goal_error_abandoned,
+		account: m.goal_error_account,
 		generic: m.goal_error_update
 	};
 	const updateErrors = {
 		name: m.goal_error_name,
 		amount: m.tx_error_amount,
 		date: m.goal_error_date,
+		account: m.goal_error_account,
 		generic: m.goal_error_update
 	};
 	const moneyError = $derived(
@@ -103,6 +110,11 @@
 			{statusLabels[goal.status]()}
 		</span>
 	</div>
+	{#if holder}
+		<p class="mt-1 text-body-sm text-on-surface-variant">
+			{m.goal_held_in({ account: holder.name })}
+		</p>
+	{/if}
 	<p class="mt-4 flex flex-wrap items-baseline justify-between gap-x-3">
 		<span>
 			<span class="font-display text-headline-lg tabular-nums">{money(goal.savedMinor)}</span>
@@ -169,6 +181,20 @@
 				<span class="text-label-lg">{m.goal_detail_amount()}</span>
 				<input name="amount" inputmode="decimal" required placeholder="0" class={inputClass} />
 			</label>
+			{#if holder && counterparts.length > 0}
+				<label class="block space-y-1">
+					<span class="text-label-lg">{m.goal_detail_counter()}</span>
+					<select name="counterAccountId" class={inputClass}>
+						{#each counterparts as account (account.id)}
+							<option value={account.id}>{account.name}</option>
+						{/each}
+						<option value="">{m.goal_detail_counter_none()}</option>
+					</select>
+					<span class="block text-body-sm text-on-surface-variant">
+						{m.goal_detail_counter_hint()}
+					</span>
+				</label>
+			{/if}
 			<label class="block space-y-1">
 				<span class="text-label-lg">{m.goal_detail_note()}</span>
 				<input name="note" maxlength="200" class={inputClass} />
@@ -217,6 +243,16 @@
 						value={goal.targetDate ?? ''}
 						class={inputClass}
 					/>
+				</label>
+				<label class="block space-y-1">
+					<span class="text-label-lg">{m.goal_account()}</span>
+					<select name="accountId" value={goal.accountId ?? ''} class={inputClass}>
+						<option value="">{m.goal_account_none()}</option>
+						{#each holders as account (account.id)}
+							<option value={account.id}>{account.name}</option>
+						{/each}
+					</select>
+					<span class="block text-body-sm text-on-surface-variant">{m.goal_account_hint()}</span>
 				</label>
 				<button
 					type="submit"
