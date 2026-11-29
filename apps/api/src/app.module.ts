@@ -10,6 +10,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { GoalsModule } from './goals/goals.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MeModule } from './me/me.module.js';
+import { RecurringModule } from './recurring/recurring.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
 
 @Module({})
@@ -26,6 +27,7 @@ export class AppModule {
 				AccountsModule,
 				CategoriesModule,
 				TransactionsModule,
+				RecurringModule,
 				GoalsModule,
 				BudgetsModule
 			],

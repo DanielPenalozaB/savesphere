@@ -68,6 +68,7 @@
 		name: m.account_error_name,
 		duplicate: m.account_error_duplicate,
 		kind: m.account_edit_error_kind,
+		goals: m.account_edit_error_goals,
 		generic: m.account_edit_error_generic
 	};
 	const adjustErrors = {

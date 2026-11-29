@@ -16,8 +16,9 @@ export class AppError extends Error {
 		return new AppError(ErrorCode.NotFound, HttpStatus.NOT_FOUND, `${resource} not found`);
 	}
 
-	static conflict(message: string): AppError {
-		return new AppError(ErrorCode.Conflict, HttpStatus.CONFLICT, message);
+	/** `details` lets clients tell conflicts apart without parsing the message. */
+	static conflict(message: string, details?: unknown): AppError {
+		return new AppError(ErrorCode.Conflict, HttpStatus.CONFLICT, message, details);
 	}
 
 	static validation(message: string, details?: unknown): AppError {

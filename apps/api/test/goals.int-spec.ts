@@ -208,6 +208,17 @@ describe('goals funded from accounts', () => {
 		const transfers = (await agent.get('/api/transactions?kind=transfer').expect(200)).body.data;
 		expect(transfers.items).toHaveLength(2);
 
+		// Deleting a funding transfer takes its allocation with it.
+		const [latest] = transfers.items as { id: string }[];
+		const before = (await agent.get(`/api/goals/${id}`).expect(200)).body.data.savedMinor as number;
+		await agent.delete(`/api/transactions/${latest!.id}`).expect(200);
+		const after = (await agent.get(`/api/goals/${id}`).expect(200)).body.data.savedMinor as number;
+		expect(Math.abs(after - before)).toBe(60_000_000);
+		await agent
+			.post(`/api/goals/${id}/allocations`)
+			.send({ amountMinor: -60_000_000, counterAccountId: payroll })
+			.expect(201);
+
 		// An earmark (no source) still leaves balances alone.
 		await agent.post(`/api/goals/${id}/allocations`).send({ amountMinor: 1_000 }).expect(201);
 		expect(await balance(agent, pocket)).toBe(600_000_000);
