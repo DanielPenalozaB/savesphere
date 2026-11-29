@@ -219,7 +219,7 @@
 						{#if tx.categoryName}
 							<span
 								class={[
-									'inline-flex items-center gap-1 rounded-full px-3 py-1 text-label-md',
+									'inline-flex items-center gap-1 rounded-2xl px-3 py-1 text-label-md',
 									tx.tone === 'income'
 										? 'bg-primary-fixed text-on-primary-fixed-variant'
 										: 'bg-surface-container text-on-surface-variant'

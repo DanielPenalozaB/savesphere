@@ -39,7 +39,7 @@
 			bind:value
 			aria-describedby={hint ? `${id}-hint` : undefined}
 			class={[
-				'w-full rounded-full border-0 bg-surface-container-low py-3 text-body-lg text-on-surface placeholder:text-on-surface-variant/70 focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container',
+				'w-full rounded-2xl border-0 bg-surface-container-low py-3 text-body-lg text-on-surface placeholder:text-on-surface-variant/70 focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container',
 				Icon ? 'pl-12' : 'pl-4',
 				trailing ? 'pr-12' : 'pr-4'
 			]}

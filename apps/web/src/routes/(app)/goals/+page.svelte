@@ -47,7 +47,7 @@
 <PageHeader title={m.goals_title()} intro={m.goals_intro()}>
 	<a
 		href={resolve('goals/new')}
-		class="inline-flex items-center justify-center gap-2 self-start rounded-full bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
+		class="inline-flex items-center justify-center gap-2 self-start rounded-2xl bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
 	>
 		<IconAdd class="size-5" aria-hidden="true" />{m.goals_new()}
 	</a>
@@ -76,7 +76,7 @@
 	<header class="mb-4 flex flex-wrap items-center gap-3">
 		<h2 id="active-goals" class="text-headline-md">{m.goals_active_heading()}</h2>
 		<span
-			class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
+			class="rounded-2xl bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
 		>
 			{plural(active.length, m.goals_kpi_active_one, m.goals_kpi_active)}
 		</span>

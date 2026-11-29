@@ -36,7 +36,7 @@
 			aria-expanded={open}
 			onclick={() => (open = !open)}
 		>
-			<span class="rounded-full bg-primary-container px-2 py-0.5 text-label-md text-on-primary">
+			<span class="rounded-2xl bg-primary-container px-2 py-0.5 text-label-md text-on-primary">
 				🔒 {m.ai_badge()}
 			</span>
 		</button>

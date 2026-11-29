@@ -80,7 +80,7 @@
 	{#if data.budget}
 		<a
 			href={resolve('budgets/edit')}
-			class="inline-flex items-center justify-center gap-2 self-start rounded-full bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
+			class="inline-flex items-center justify-center gap-2 self-start rounded-2xl bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
 		>
 			<IconEdit class="size-5" aria-hidden="true" />{m.budgets_edit()}
 		</a>
@@ -100,7 +100,7 @@
 		</div>
 		<a
 			href={resolve('budgets/edit')}
-			class="rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105"
+			class="rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105"
 		>
 			{m.budgets_create()}
 		</a>
@@ -124,7 +124,7 @@
 			})}
 		</KpiCard>
 		<article
-			class="flex flex-col justify-between gap-3 rounded-[1.5rem] bg-inverse-surface p-4 text-inverse-on-surface shadow-xl md:rounded-card md:p-6"
+			class="flex flex-col justify-between gap-3 rounded-3xl bg-inverse-surface p-4 text-inverse-on-surface shadow-xl md:rounded-card md:p-6"
 		>
 			<h3 class="text-label-sm tracking-wider text-primary-fixed-dim uppercase md:text-label-md">
 				{m.budgets_kpi_cycle()}
@@ -164,7 +164,7 @@
 									<h2 id="bucket-{bucket}" class="text-title-lg flex flex-wrap items-center gap-2">
 										{meta.title()}
 										<span
-											class="rounded-full bg-primary-fixed px-2 py-0.5 text-label-sm text-on-primary-fixed-variant"
+											class="rounded-2xl bg-primary-fixed px-2 py-0.5 text-label-sm text-on-primary-fixed-variant"
 										>
 											{m.budgets_bucket_target({ percent: BUCKET_TARGET_PCT[bucket] })}
 										</span>

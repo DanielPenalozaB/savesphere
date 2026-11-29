@@ -70,7 +70,7 @@
 		<div class="ml-auto flex items-center gap-4">
 			<!-- The design's currency chip: the currency the dashboard reports in. -->
 			<span
-				class="hidden items-center gap-1 rounded-full bg-surface-container px-3 py-1 text-label-sm text-on-surface-variant md:flex"
+				class="hidden items-center gap-1 rounded-2xl bg-surface-container px-3 py-1 text-label-sm text-on-surface-variant md:flex"
 				title={m.home_currency_chip({ currency: data.settings.baseCurrency })}
 			>
 				<IconPayments class="size-4 text-primary" aria-hidden="true" />

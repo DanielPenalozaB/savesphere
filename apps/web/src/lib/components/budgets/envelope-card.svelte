@@ -37,7 +37,7 @@
 <article
 	data-state={envelope.state}
 	class={[
-		'flex flex-col gap-3 rounded-[1.5rem] p-4',
+		'flex flex-col gap-3 rounded-3xl p-4',
 		envelope.state === 'over' ? 'bg-error-container/40' : 'bg-surface-container-low'
 	]}
 >
@@ -48,7 +48,7 @@
 		</h4>
 		<span
 			class={[
-				'shrink-0 rounded-full px-2 py-0.5 text-label-sm tabular-nums',
+				'shrink-0 rounded-2xl px-2 py-0.5 text-label-sm tabular-nums',
 				envelope.state === 'over' && 'bg-error text-on-error',
 				envelope.state === 'warning' && 'bg-primary-fixed text-on-primary-fixed-variant',
 				envelope.state === 'ok' && 'bg-surface-container-high text-on-surface-variant'

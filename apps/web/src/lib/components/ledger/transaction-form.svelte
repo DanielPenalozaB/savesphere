@@ -101,10 +101,10 @@
 
 	<fieldset>
 		<legend class="sr-only">{m.tx_form_title()}</legend>
-		<div class="grid grid-cols-3 gap-1 rounded-full bg-surface-container-low p-1">
+		<div class="grid grid-cols-3 gap-1 rounded-2xl bg-surface-container-low p-1">
 			{#each kinds as option (option.value)}
 				<label
-					class="cursor-pointer rounded-full px-3 py-2 text-center text-label-lg text-on-surface-variant transition has-checked:bg-primary-container has-checked:text-on-primary has-checked:shadow-sm"
+					class="cursor-pointer rounded-2xl px-3 py-2 text-center text-label-lg text-on-surface-variant transition has-checked:bg-primary-container has-checked:text-on-primary has-checked:shadow-sm"
 				>
 					<input type="radio" name="kind" value={option.value} bind:group={kind} class="sr-only" />
 					{option.label()}
@@ -231,7 +231,7 @@
 			<button
 				type="button"
 				onclick={oncancel}
-				class="rounded-full px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
+				class="rounded-2xl px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
 			>
 				{m.tx_cancel()}
 			</button>
@@ -240,7 +240,7 @@
 			type="submit"
 			disabled={busy}
 			aria-busy={busy}
-			class="inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
+			class="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
 		>
 			{#if busy}<Spinner />{/if}{m.tx_save()}
 		</button>

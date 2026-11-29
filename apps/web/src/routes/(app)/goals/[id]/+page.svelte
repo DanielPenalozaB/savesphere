@@ -84,7 +84,7 @@
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 	const primaryButton =
-		'inline-flex items-center justify-center gap-2 rounded-full bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60';
+		'inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60';
 	const targetInput = $derived(
 		formatMoney(goal.targetMinor, goal.currency, data.locale, { plain: true })
 	);
@@ -105,7 +105,7 @@
 	<div class="flex flex-wrap items-center gap-3">
 		<h1 class="text-headline-lg md:text-headline-xl">{goal.name}</h1>
 		<span
-			class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
+			class="rounded-2xl bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
 		>
 			{statusLabels[goal.status]()}
 		</span>
@@ -161,11 +161,11 @@
 			use:enhance={submit('money', m.goal_money_saved, true)}
 		>
 			{#if moneyError}<FormError message={moneyError} />{/if}
-			<fieldset class="grid grid-cols-2 gap-2 rounded-full bg-surface-container-low p-1">
+			<fieldset class="grid grid-cols-2 gap-2 rounded-2xl bg-surface-container-low p-1">
 				<legend class="sr-only">{m.goal_detail_money_title()}</legend>
 				{#each [['deposit', m.goal_detail_add], ['withdraw', m.goal_detail_withdraw]] as const as [value, label] (value)}
 					<label
-						class="cursor-pointer rounded-full px-3 py-2 text-center text-label-lg text-on-surface-variant transition has-checked:bg-surface-container-lowest has-checked:text-on-surface has-checked:shadow-sm"
+						class="cursor-pointer rounded-2xl px-3 py-2 text-center text-label-lg text-on-surface-variant transition has-checked:bg-surface-container-lowest has-checked:text-on-surface has-checked:shadow-sm"
 					>
 						<input
 							type="radio"
@@ -280,7 +280,7 @@
 						value={to}
 						disabled={busy !== null}
 						class={[
-							'rounded-full px-4 py-2 text-label-lg transition disabled:opacity-60',
+							'rounded-2xl px-4 py-2 text-label-lg transition disabled:opacity-60',
 							to === 'abandoned'
 								? 'text-error hover:bg-error-container/50'
 								: 'bg-surface-container-high text-on-surface hover:bg-primary-fixed'

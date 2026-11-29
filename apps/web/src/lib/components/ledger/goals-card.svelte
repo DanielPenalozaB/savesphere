@@ -36,7 +36,7 @@
 			<p class="text-body-md text-on-surface-variant">{m.sidebar_vaults_empty()}</p>
 			<a
 				href={resolve('goals/new')}
-				class="rounded-full bg-primary-fixed px-4 py-2 text-label-lg text-on-primary-fixed-variant transition hover:brightness-95"
+				class="rounded-2xl bg-primary-fixed px-4 py-2 text-label-lg text-on-primary-fixed-variant transition hover:brightness-95"
 			>
 				{m.goal_save()}
 			</a>

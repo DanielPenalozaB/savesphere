@@ -131,7 +131,7 @@
 		{#if data.month}
 			<p class="mb-3 flex flex-wrap items-center gap-2 text-label-md">
 				<span
-					class="inline-flex items-center gap-1.5 rounded-full bg-primary-fixed px-3 py-1 text-on-primary-fixed-variant"
+					class="inline-flex items-center gap-1.5 rounded-2xl bg-primary-fixed px-3 py-1 text-on-primary-fixed-variant"
 				>
 					<span class="size-1.5 rounded-full bg-primary-container"></span>
 					<span class="first-letter:uppercase">
@@ -153,7 +153,7 @@
 		<div class="hidden flex-wrap gap-3 md:flex">
 			<a
 				href={resolve('goals/new')}
-				class="inline-flex items-center gap-2 rounded-full bg-surface-container-lowest px-5 py-2.5 text-label-lg text-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition hover:bg-surface-container-low"
+				class="inline-flex items-center gap-2 rounded-2xl bg-surface-container-lowest px-5 py-2.5 text-label-lg text-on-surface shadow-[0_1px_8px_rgba(0,0,0,0.06)] transition hover:bg-surface-container-low"
 			>
 				<IconSavings class="size-5 text-primary" aria-hidden="true" />
 				{m.sidebar_add_vault()}
@@ -219,7 +219,7 @@
 				</div>
 				{#if week}
 					<span
-						class="shrink-0 rounded-full bg-surface-container-low px-3 py-1 text-label-md text-on-surface-variant"
+						class="shrink-0 rounded-2xl bg-surface-container-low px-3 py-1 text-label-md text-on-surface-variant"
 					>
 						{m.home_week_of({ week: week.week, weeks: week.weeks })}
 					</span>

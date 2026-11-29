@@ -57,25 +57,25 @@
 			</span>
 			{#if goal.status !== 'active'}
 				<span
-					class="rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
+					class="rounded-2xl bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface-variant"
 				>
 					{statusLabels[goal.status]()}
 				</span>
 			{:else if progress.reached}
 				<span
-					class="inline-flex items-center gap-1 rounded-full bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface"
+					class="inline-flex items-center gap-1 rounded-2xl bg-surface-container-high px-2.5 py-1 text-label-sm text-on-surface"
 				>
 					<IconCheck class="size-4 text-tertiary" aria-hidden="true" />{m.goals_reached()}
 				</span>
 			{:else if progress.overdue}
 				<span
-					class="rounded-full bg-error-container px-2.5 py-1 text-label-sm text-on-error-container"
+					class="rounded-2xl bg-error-container px-2.5 py-1 text-label-sm text-on-error-container"
 				>
 					{m.goals_overdue()}
 				</span>
 			{:else if due}
 				<span
-					class="rounded-full bg-primary-fixed px-2.5 py-1 text-label-sm text-on-primary-fixed-variant"
+					class="rounded-2xl bg-primary-fixed px-2.5 py-1 text-label-sm text-on-primary-fixed-variant"
 				>
 					{m.goals_due({ date: due })}
 				</span>
@@ -127,7 +127,7 @@
 		<a
 			href={resolve('/(app)/goals/[id]', { id: goal.id })}
 			aria-label={m.goals_manage_label({ name: goal.name })}
-			class="shrink-0 rounded-full bg-surface-container-high px-3 py-1.5 text-label-lg text-on-surface transition hover:bg-primary-fixed"
+			class="shrink-0 rounded-2xl bg-surface-container-high px-3 py-1.5 text-label-lg text-on-surface transition hover:bg-primary-fixed"
 		>
 			{m.goals_manage()}
 		</a>
