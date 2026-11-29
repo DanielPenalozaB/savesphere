@@ -36,6 +36,13 @@
       "when": 1795966818731,
       "tag": "0004_default_category_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795981866776,
+      "tag": "0005_localize_adjustment_titles",
+      "breakpoints": true
     }
   ]
 }
