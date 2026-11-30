@@ -7,7 +7,12 @@ export const userSettingsSchema = z.object({
 	locale: z.string().min(2),
 	weekStartsOn: z.number().int().min(0).max(6),
 	monthStartDay: z.number().int().min(1).max(28),
-	aiEnabled: z.boolean()
+	aiEnabled: z.boolean(),
+	/**
+	 * Minimum available money the planner keeps, in the base currency; null = the default (10% of
+	 * the monthly fixed expenses). Changing the base currency resets it.
+	 */
+	cushionMinor: z.number().int().min(0).nullable()
 });
 export type UserSettings = z.infer<typeof userSettingsSchema>;
 

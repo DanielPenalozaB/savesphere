@@ -49,6 +49,9 @@ export const accountSchema = z.object({
 });
 export type Account = z.infer<typeof accountSchema>;
 
+/** Cards and loans hold what the user owes, not money they have. */
+export const isDebtKind = (kind: AccountKind): boolean => kind === 'credit_card' || kind === 'loan';
+
 /** Calendar date, e.g. "2026-05-14". */
 const isoDate = z.iso.date();
 const dayOfMonth = z.number().int().min(1).max(31);

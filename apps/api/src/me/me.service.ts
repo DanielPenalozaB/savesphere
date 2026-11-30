@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { AiCapabilityService } from '../ai/ai-capability.service.js';
 import { ChannelsService } from '../channels/channels.service.js';
 import { AppError } from '../common/app-error.js';
+import { toSafeNumber } from '../common/iso.js';
 import { DB } from '../database/database.module.js';
 import { pgError, PG_FOREIGN_KEY_VIOLATION } from '../database/pg-errors.js';
 
@@ -40,9 +41,20 @@ export class MeService {
 			throw AppError.validation('Unknown timezone');
 		}
 		try {
+			const { cushionMinor, ...rest } = input;
+			const currencyChanged =
+				rest.baseCurrency !== undefined &&
+				(await this.settings(userId)).baseCurrency !== rest.baseCurrency;
 			const [row] = await this.db
 				.update(userSettings)
-				.set(input)
+				.set({
+					...rest,
+					...(cushionMinor !== undefined && {
+						cushionMinor: cushionMinor === null ? null : BigInt(cushionMinor)
+					}),
+					// A cushion is an amount in the old currency: it no longer means anything.
+					...(currencyChanged && cushionMinor === undefined && { cushionMinor: null })
+				})
 				.where(eq(userSettings.userId, userId))
 				.returning();
 			if (!row) throw AppError.notFound('Settings');
@@ -71,6 +83,7 @@ function toDto(row: typeof userSettings.$inferSelect): UserSettings {
 		locale: row.locale,
 		weekStartsOn: row.weekStartsOn,
 		monthStartDay: row.monthStartDay,
-		aiEnabled: row.aiEnabled
+		aiEnabled: row.aiEnabled,
+		cushionMinor: row.cushionMinor === null ? null : toSafeNumber(row.cushionMinor)
 	};
 }

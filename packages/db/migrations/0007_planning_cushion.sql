@@ -1,0 +1,2 @@
+ALTER TABLE "user_settings" ADD COLUMN "cushion_minor" bigint;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD CONSTRAINT "user_settings_cushion_check" CHECK ("user_settings"."cushion_minor" IS NULL OR "user_settings"."cushion_minor" >= 0);

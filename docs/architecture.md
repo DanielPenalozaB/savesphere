@@ -139,6 +139,13 @@ recorded at their usual amount by `RecurringScheduler`, a timer inside the API
 (`RECURRING_SCHEDULER_MINUTES`, default 15, 0 = off) that runs each user in their own time zone
 under a Postgres advisory lock; asking for due dates records them first too. Only dates from
 `auto_post_from` (the day it was turned on) are automatic: older pending dates wait for the user.
+Planning (`/planning`): a 60-day cash-flow projection (`core/cash-flow.ts`, `GET
+/planning/projection`) of the money the user has (accounts that aren't cards or loans, in the base
+currency) moved by recurring items paid into or from them, with pending due dates leaving today.
+It is drawn against a cushion (`user_settings.cushion_minor`, default 10% of the monthly fixed
+expenses, reset when the base currency changes). It can also start on the last payday
+(`?from=payday`): the last recurring income date, or the day that income was actually recorded
+when it's within a week of it, with the balances recorded since then drawn before today.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
-goals follow-ups (net-worth history chart, AI forecast card), the planner (purchase simulator), the cash-flow projection, insights and reports (BullMQ
+goals follow-ups (net-worth history chart, AI forecast card), the purchase simulator on top of the projection, insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.
