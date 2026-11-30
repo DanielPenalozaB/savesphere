@@ -7,6 +7,7 @@
 	import Spinner from '#lib/components/spinner.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { weekOfMonthName } from '#lib/recurring.ts';
 	import type { RecurringFormError } from '#lib/server/recurring-form.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import Select from '#lib/components/ui/select.svelte';
@@ -31,6 +32,10 @@
 	let kind = $state<RecurringKind>(item?.kind ?? 'expense');
 	// svelte-ignore state_referenced_locally
 	let frequency = $state(item?.cadence.frequency ?? 'monthly');
+	// svelte-ignore state_referenced_locally
+	let monthlyBy = $state<'day' | 'weekday'>(
+		item?.cadence.frequency === 'monthly' && 'weekOfMonth' in item.cadence ? 'weekday' : 'day'
+	);
 	let busy = $state(false);
 
 	const kindCategories = $derived(
@@ -59,8 +64,28 @@
 		new Set(item?.cadence.frequency === 'yearly' ? item.cadence.months : [])
 	);
 	const day = $derived(
-		item && item.cadence.frequency !== 'weekly' ? item.cadence.dayOfMonth : Number(today.slice(8))
+		item && 'dayOfMonth' in item.cadence ? item.cadence.dayOfMonth : Number(today.slice(8))
 	);
+	/** The weekday the item falls on: its own, or today's for a new one. */
+	const weekday = $derived(
+		item && 'weekday' in item.cadence
+			? item.cadence.weekday
+			: new Date(`${today}T00:00:00Z`).getUTCDay()
+	);
+	/** Its position in the month: its own, or today's (the last one in the month's last week). */
+	const weekOfMonth = $derived.by(() => {
+		if (item && 'weekOfMonth' in item.cadence) return item.cadence.weekOfMonth;
+		const date = new Date(`${today}T00:00:00Z`);
+		const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+		return date.getUTCDate() > last - 7 ? -1 : Math.ceil(date.getUTCDate() / 7);
+	});
+	const weeks = $derived(
+		([1, 2, 3, 4, -1] as const).map((week) => {
+			const name = weekOfMonthName(week);
+			return { value: String(week), label: name.charAt(0).toUpperCase() + name.slice(1) };
+		})
+	);
+	const weekdayItems = $derived(weekdays.map((w) => ({ value: String(w.value), label: w.label })));
 	const amountValue = $derived(
 		item ? formatMoney(item.amountMinor, item.currency, locale, { plain: true }) : ''
 	);
@@ -78,6 +103,20 @@
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 </script>
+
+{#snippet monthlyByField()}
+	<label class="block space-y-1">
+		<span class="text-label-lg">{m.recurring_monthly_by()}</span>
+		<Select
+			name="monthlyBy"
+			items={[
+				{ value: 'day', label: m.recurring_monthly_by_day() },
+				{ value: 'weekday', label: m.recurring_monthly_by_weekday() }
+			]}
+			bind:value={monthlyBy}
+		/>
+	</label>
+{/snippet}
 
 <form
 	method="POST"
@@ -189,17 +228,25 @@
 	{#if frequency === 'weekly'}
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.recurring_weekday()}</span>
-			<Select
-				name="weekday"
-				items={weekdays.map((w) => ({ value: String(w.value), label: w.label }))}
-				value={String(
-					item?.cadence.frequency === 'weekly'
-						? item.cadence.weekday
-						: new Date(`${today}T00:00:00Z`).getUTCDay()
-				)}
-			/>
+			<Select name="weekday" items={weekdayItems} value={String(weekday)} />
 		</label>
+	{:else if frequency === 'monthly' && monthlyBy === 'weekday'}
+		{@render monthlyByField()}
+		<div class="grid gap-4 sm:grid-cols-2">
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.recurring_week()}</span>
+				<Select name="weekOfMonth" items={weeks} value={String(weekOfMonth)} />
+			</label>
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.recurring_weekday()}</span>
+				<Select name="weekday" items={weekdayItems} value={String(weekday)} />
+			</label>
+		</div>
+		<p class="-mt-2 text-body-sm text-on-surface-variant">{m.recurring_weekday_hint()}</p>
 	{:else}
+		{#if frequency === 'monthly'}
+			{@render monthlyByField()}
+		{/if}
 		<label class="block space-y-1">
 			<span class="text-label-lg">{m.recurring_day()}</span>
 			<input name="dayOfMonth" inputmode="numeric" value={day} class={inputClass} />

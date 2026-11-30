@@ -1,6 +1,6 @@
 import type { Transaction } from '@savesphere/contracts';
 import { describe, expect, it } from 'vitest';
-import { describeTransaction } from './transactions.ts';
+import { describeTransaction, overdraftAfter } from './transactions.ts';
 
 const accounts = [
 	{ id: 'a1', name: 'Bancolombia', currency: 'COP' },
@@ -67,5 +67,22 @@ describe('describeTransaction', () => {
 			tone: 'income',
 			accountName: 'Nequi'
 		});
+	});
+});
+
+describe('overdraftAfter', () => {
+	const nequi = { kind: 'savings' as const, balanceMinor: 5_840_700 };
+
+	it('is the negative balance an expense or transfer would leave', () => {
+		expect(overdraftAfter(nequi, 'expense', 10_000_000)).toBe(-4_159_300);
+		expect(overdraftAfter(nequi, 'transfer', 5_840_701)).toBe(-1);
+	});
+
+	it('is null when the money is there, for income, cards, loans or no amount', () => {
+		expect(overdraftAfter(nequi, 'expense', 5_840_700)).toBeNull();
+		expect(overdraftAfter(nequi, 'income', 99_000_000)).toBeNull();
+		expect(overdraftAfter({ kind: 'credit_card', balanceMinor: -100 }, 'expense', 1)).toBeNull();
+		expect(overdraftAfter(nequi, 'expense', null)).toBeNull();
+		expect(overdraftAfter(undefined, 'expense', 1)).toBeNull();
 	});
 });

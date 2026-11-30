@@ -96,6 +96,53 @@ describe('recurring items', () => {
 		expect(list[2]).toMatchObject({ isSubscription: true, websiteUrl: 'https://youtube.com' });
 	});
 
+	it('repeats on a weekday by its position in the month', async () => {
+		const { agent } = await signUp(t.app);
+		const { accountId, income } = await setup(agent);
+		const salary = await agent
+			.post('/api/recurring')
+			.send({
+				kind: 'income',
+				description: 'Nómina',
+				amountMinor: 803_629_000,
+				accountId,
+				categoryId: income,
+				cadence: { frequency: 'monthly', weekday: 5, weekOfMonth: -1 },
+				startsOn: '2026-11-01'
+			})
+			.expect(201);
+		expect(salary.body.data).toMatchObject({
+			cadence: { frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: -1 },
+			monthlyEquivalentMinor: 803_629_000
+		});
+		const id = salary.body.data.id as string;
+		const [row] = await t.db.db.select().from(recurringRules).where(eq(recurringRules.id, id));
+		expect(row!.rrule).toBe('FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR');
+
+		const list = (await agent.get('/api/recurring?today=2026-11-30').expect(200)).body.data;
+		expect(list[0].nextOn).toBe('2026-12-25');
+
+		// Back to a day of the month.
+		const edited = await agent
+			.patch(`/api/recurring/${id}`)
+			.send({ cadence: { frequency: 'monthly', dayOfMonth: 28 } })
+			.expect(200);
+		expect(edited.body.data.cadence).toEqual({ frequency: 'monthly', interval: 1, dayOfMonth: 28 });
+
+		await agent
+			.post('/api/recurring')
+			.send({
+				kind: 'income',
+				description: 'Bad',
+				amountMinor: 1,
+				accountId,
+				categoryId: income,
+				cadence: { frequency: 'monthly', weekday: 5, weekOfMonth: 5 },
+				startsOn: '2026-11-01'
+			})
+			.expect(422);
+	});
+
 	it('edits, pauses, unsubscribes and deletes items', async () => {
 		const { agent } = await signUp(t.app);
 		const { accountId, expense, subscriptions } = await setup(agent);

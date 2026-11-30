@@ -445,6 +445,14 @@ function toCadenceInput(cadence: Cadence): CadenceInput {
 	if (cadence.frequency === 'weekly') {
 		return { frequency: 'weekly', interval: cadence.interval, weekday: cadence.weekday! };
 	}
+	if (cadence.frequency === 'monthly' && cadence.weekOfMonth !== undefined) {
+		return {
+			frequency: 'monthly',
+			interval: cadence.interval,
+			weekday: cadence.weekday!,
+			weekOfMonth: cadence.weekOfMonth
+		};
+	}
 	if (cadence.frequency === 'monthly') {
 		return { frequency: 'monthly', interval: cadence.interval, dayOfMonth: cadence.dayOfMonth! };
 	}

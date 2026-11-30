@@ -76,6 +76,11 @@ describe('toRecurringInput', () => {
 		expect(parse({ ...base, frequency: 'weekly', weekday: '5', interval: '2' })).toMatchObject({
 			input: { cadence: { frequency: 'weekly', interval: 2, weekday: 5 } }
 		});
+		expect(
+			parse({ ...base, monthlyBy: 'weekday', weekday: '5', weekOfMonth: '-1', dayOfMonth: '' })
+		).toMatchObject({
+			input: { cadence: { frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: -1 } }
+		});
 	});
 
 	it('keeps an end date', () => {
@@ -93,6 +98,9 @@ describe('toRecurringInput', () => {
 		expect(parse({ ...base, interval: '0' })).toEqual({ error: 'cadence' });
 		expect(parse({ ...base, frequency: 'yearly' })).toEqual({ error: 'cadence' });
 		expect(parse({ ...base, frequency: 'weekly', weekday: '9' })).toEqual({ error: 'cadence' });
+		expect(parse({ ...base, monthlyBy: 'weekday', weekday: '5', weekOfMonth: '5' })).toEqual({
+			error: 'cadence'
+		});
 		expect(parse({ ...base, endsOn: '2026-01-01' })).toEqual({ error: 'date' });
 	});
 });

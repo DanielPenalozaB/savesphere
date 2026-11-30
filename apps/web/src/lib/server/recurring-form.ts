@@ -51,6 +51,11 @@ export function toRecurringInput(
 		const weekday = integer(text('weekday'), 0, 6);
 		if (weekday === null) return { error: 'cadence' };
 		cadence = { frequency, interval, weekday };
+	} else if (frequency === 'monthly' && text('monthlyBy') === 'weekday') {
+		const weekday = integer(text('weekday'), 0, 6);
+		const week = Number(text('weekOfMonth'));
+		if (weekday === null || ![1, 2, 3, 4, -1].includes(week)) return { error: 'cadence' };
+		cadence = { frequency, interval, weekday, weekOfMonth: week as 1 | 2 | 3 | 4 | -1 };
 	} else {
 		const dayOfMonth = integer(text('dayOfMonth'), 1, 31);
 		if (dayOfMonth === null) return { error: 'cadence' };
