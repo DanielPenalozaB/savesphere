@@ -5,7 +5,8 @@ import type {
 	Transaction,
 	TransactionPage,
 	TransactionSummary,
-	TransactionSummaryQuery
+	TransactionSummaryQuery,
+	UpdateTransactionInput
 } from '@savesphere/contracts';
 import { buildEntries, type TransactionDraft } from '@savesphere/core';
 import {
@@ -198,6 +199,88 @@ export class TransactionsService {
 				expenseCount: row.expenseCount
 			}))
 		};
+	}
+
+	/**
+	 * Corrects a movement: its fields are replaced and its entries rebuilt, so balances follow.
+	 * A movement recorded from a recurring item keeps its link to that date. One that moved money
+	 * into or out of a savings goal can change its amount, date and text (the goal follows), but
+	 * not its type or accounts: that's done from the goal.
+	 */
+	async update(userId: string, id: string, input: UpdateTransactionInput): Promise<Transaction> {
+		const draft = await this.toDraft(userId, input);
+		const entries = buildEntries(draft);
+		await this.db.transaction(async (tx) => {
+			const [current] = await tx
+				.select({ id: transactions.id })
+				.from(transactions)
+				.where(
+					and(
+						eq(transactions.userId, userId),
+						eq(transactions.id, id),
+						isNull(transactions.deletedAt)
+					)
+				)
+				.for('update');
+			if (!current) throw AppError.notFound('Transaction');
+
+			const [allocation] = await tx
+				.select({
+					id: goalAllocations.id,
+					goalId: goalAllocations.goalId,
+					amountMinor: goalAllocations.amountMinor
+				})
+				.from(goalAllocations)
+				.where(and(eq(goalAllocations.userId, userId), eq(goalAllocations.transactionId, id)));
+			if (allocation) {
+				const before = await tx
+					.select({
+						accountId: transactionEntries.accountId,
+						amountMinor: transactionEntries.amountMinor
+					})
+					.from(transactionEntries)
+					.where(eq(transactionEntries.transactionId, id));
+				const sameAccounts =
+					input.kind === 'transfer' &&
+					before.find((e) => e.amountMinor < 0n)?.accountId === input.fromAccountId &&
+					before.find((e) => e.amountMinor > 0n)?.accountId === input.toAccountId;
+				if (!sameAccounts) {
+					throw AppError.validation(
+						'This movement funds a savings goal: change its accounts from the goal instead'
+					);
+				}
+				const amount = BigInt(input.amountMinor) * (allocation.amountMinor < 0n ? -1n : 1n);
+				const [{ saved } = { saved: '0' }] = await tx
+					.select({ saved: sql<string>`coalesce(sum(${goalAllocations.amountMinor}), 0)` })
+					.from(goalAllocations)
+					.where(
+						and(eq(goalAllocations.userId, userId), eq(goalAllocations.goalId, allocation.goalId))
+					);
+				if (BigInt(saved) - allocation.amountMinor + amount < 0n) {
+					throw AppError.validation('The goal would end up with less than nothing saved');
+				}
+				await tx
+					.update(goalAllocations)
+					.set({ amountMinor: amount })
+					.where(eq(goalAllocations.id, allocation.id));
+			}
+
+			await tx
+				.update(transactions)
+				.set({
+					kind: input.kind,
+					categoryId: 'categoryId' in input ? input.categoryId : null,
+					occurredAt: new Date(input.occurredAt),
+					description: input.description ?? null,
+					note: input.note ?? null
+				})
+				.where(eq(transactions.id, id));
+			await tx.delete(transactionEntries).where(eq(transactionEntries.transactionId, id));
+			await tx
+				.insert(transactionEntries)
+				.values(entries.map((entry) => ({ userId, transactionId: id, ...entry })));
+		});
+		return this.get(userId, id);
 	}
 
 	/**

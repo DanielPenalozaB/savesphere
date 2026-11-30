@@ -12,14 +12,17 @@ const UUID = /^[0-9a-f-]{36}$/i;
 
 /** How long the "recorded automatically" list keeps an item, in days. */
 const RECORDED_DAYS = 3;
+/** How many days ahead upcoming dates can be recorded early. */
+const AHEAD_DAYS = 7;
 
 /**
- * For the "Pending" card: dates due today or earlier, and what was recorded automatically in the
+ * For the "Pending" card: dates due today or earlier (plus the next week's, to record early),
+ * and what was recorded automatically in the
  * last few days. Due first: asking for it records automatic items that are due.
  */
 export async function loadDue(event: Pick<RequestEvent, 'fetch'>, today: string) {
 	const api = serverApi(event);
-	const due = await api.get<DueRecurring[]>(`/recurring/due?today=${today}`);
+	const due = await api.get<DueRecurring[]>(`/recurring/due?today=${today}&ahead=${AHEAD_DAYS}`);
 	const since = new Date(Date.parse(`${today}T00:00:00Z`) - (RECORDED_DAYS - 1) * 86_400_000)
 		.toISOString()
 		.slice(0, 10);

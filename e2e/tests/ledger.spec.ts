@@ -44,6 +44,18 @@ test('first account, record movements, see them on the Panel and in Activity', a
 	await page.getByRole('link', { name: 'Expense', exact: true }).click();
 	await expect(page.getByRole('row').filter({ hasText: 'October salary' })).toHaveCount(0);
 
+	// The amount was wrong: edit it, and the row and balance follow.
+	await lunch.getByLabel('Actions for Lunch').click();
+	await lunch.getByRole('link', { name: 'Edit' }).click();
+	await expect(page.getByRole('heading', { name: 'Edit movement' })).toBeVisible();
+	const edit = page.getByRole('main');
+	await expect(edit.getByLabel('Amount')).toHaveValue('25,000');
+	await edit.getByLabel('Amount').fill('32,000');
+	await edit.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page).toHaveURL(/\/activity$/);
+	await expect(lunch).toContainText('-$32,000');
+	await page.getByRole('link', { name: 'Expense', exact: true }).click();
+
 	await lunch.getByLabel('Actions for Lunch').click();
 	await lunch.getByRole('button', { name: 'Delete' }).click();
 	await expect(page.getByText('No movements this month yet.')).toBeVisible();

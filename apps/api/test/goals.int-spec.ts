@@ -219,9 +219,30 @@ describe('goals funded from accounts', () => {
 			.send({ amountMinor: -60_000_000, counterAccountId: payroll })
 			.expect(201);
 
+		// Editing a funding transfer: the goal follows the amount; its accounts stay put.
+		const [funding] = (await agent.get('/api/transactions?kind=transfer').expect(200)).body.data
+			.items as { id: string }[];
+		const saved = (await agent.get(`/api/goals/${id}`).expect(200)).body.data.savedMinor as number;
+		const edit = (body: Record<string, unknown>) =>
+			agent.put(`/api/transactions/${funding!.id}`).send({
+				kind: 'transfer',
+				fromAccountId: pocket,
+				toAccountId: payroll,
+				amountMinor: 50_000_000,
+				occurredAt: new Date().toISOString(),
+				...body
+			});
+		await edit({}).expect(200);
+		expect((await agent.get(`/api/goals/${id}`).expect(200)).body.data.savedMinor).toBe(
+			saved + 10_000_000
+		);
+		expect(await balance(agent, pocket)).toBe(610_000_000);
+		await edit({ fromAccountId: payroll, toAccountId: pocket }).expect(422);
+		await edit({ amountMinor: 999_000_000 }).expect(422);
+
 		// An earmark (no source) still leaves balances alone.
 		await agent.post(`/api/goals/${id}/allocations`).send({ amountMinor: 1_000 }).expect(201);
-		expect(await balance(agent, pocket)).toBe(600_000_000);
+		expect(await balance(agent, pocket)).toBe(610_000_000);
 	});
 
 	it('rejects funding that cannot be a valid transfer', async () => {

@@ -64,6 +64,24 @@ describe('projectCashFlow', () => {
 		expect(points.every((p) => p.events.length === 0)).toBe(true);
 	});
 
+	it('leaves out dates already recorded early', () => {
+		const { points } = projectCashFlow({
+			today: '2026-12-24',
+			days: 5,
+			startMinor: 0,
+			flows: [
+				{
+					id: 'salary',
+					label: 'Salary',
+					amountMinor: 100,
+					schedule: monthly(25),
+					except: ['2026-12-25']
+				}
+			]
+		});
+		expect(points.every((p) => p.events.length === 0)).toBe(true);
+	});
+
 	it('rejects a negative horizon', () => {
 		expect(() =>
 			projectCashFlow({ today: '2026-11-29', days: -1, startMinor: 0, flows: [] })

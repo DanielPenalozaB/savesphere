@@ -50,7 +50,7 @@ export class RecurringController {
 		@CurrentUser() user: AuthUser,
 		@Query(new ZodValidationPipe(dueRecurringQuerySchema)) query: DueRecurringQuery
 	): Promise<DueRecurring[]> {
-		return this.recurring.due(user.id, query.today);
+		return this.recurring.due(user.id, query.today, query.ahead);
 	}
 
 	/** Dates recorded automatically since a day, for the "recorded automatically" note. */

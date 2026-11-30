@@ -19,6 +19,7 @@ const item = (overrides: Partial<RecurringItem>): RecurringItem => ({
 	isSubscription: false,
 	websiteUrl: null,
 	nextOn: '2026-12-05',
+	handledAhead: [],
 	monthlyEquivalentMinor: 220_000_000,
 	createdAt: '2026-01-01T00:00:00.000Z',
 	...overrides
@@ -84,5 +85,10 @@ describe('upcoming', () => {
 			'2026-12-01 Internet',
 			'2026-12-05 Arriendo'
 		]);
+	});
+
+	it('leaves out dates already recorded early', () => {
+		const list = upcoming([item({ handledAhead: ['2026-12-05'] })], '2026-11-28', 15);
+		expect(list).toEqual([]);
 	});
 });

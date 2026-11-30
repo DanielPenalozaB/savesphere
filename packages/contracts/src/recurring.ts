@@ -113,6 +113,8 @@ export const recurringItemSchema = z.object({
 	websiteUrl: z.string().nullable(),
 	/** Next date it's due from `today`; null once it has ended. */
 	nextOn: isoDate.nullable(),
+	/** Dates from today on already recorded or skipped (paid early): not upcoming anymore. */
+	handledAhead: z.array(isoDate),
 	/** Average cost or income per month, whatever the cadence. */
 	monthlyEquivalentMinor: z.number().int(),
 	createdAt: isoDateTime
@@ -121,7 +123,9 @@ export type RecurringItem = z.infer<typeof recurringItemSchema>;
 
 export const dueRecurringQuerySchema = z.object({
 	/** The user's today: dates up to it are due. Defaults to today in UTC. */
-	today: isoDate.optional()
+	today: isoDate.optional(),
+	/** Also list the dates of the next days, to record one early (a salary paid ahead). */
+	ahead: z.coerce.number().int().min(0).max(31).default(0)
 });
 export type DueRecurringQuery = z.infer<typeof dueRecurringQuerySchema>;
 

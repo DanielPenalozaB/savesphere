@@ -14,6 +14,7 @@ import {
 	monthlyEquivalentMinor,
 	nextOccurrence,
 	occurrences,
+	type Schedule,
 	toRrule,
 	type Cadence
 } from '@savesphere/core';
@@ -26,7 +27,7 @@ import {
 	transactions,
 	type Database
 } from '@savesphere/db';
-import { and, asc, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, or } from 'drizzle-orm';
 import { AppError } from '../common/app-error.js';
 import { toSafeNumber } from '../common/iso.js';
 import { DB } from '../database/database.module.js';
@@ -62,9 +63,9 @@ export class RecurringService {
 	 * Dates up to `today` that active items fell on and that weren't recorded or skipped, oldest
 	 * first. Automatic items are recorded first, so only what needs the user is left.
 	 */
-	async due(userId: string, today = todayUtc()): Promise<DueRecurring[]> {
+	async due(userId: string, today = todayUtc(), ahead = 0): Promise<DueRecurring[]> {
 		await this.postAutomatic(userId, today);
-		return (await this.pending(userId, today)).map(({ due }) => due);
+		return (await this.pending(userId, today, addDays(today, ahead))).map(({ due }) => due);
 	}
 
 	/**
@@ -131,7 +132,7 @@ export class RecurringService {
 	 * Unhandled dates up to `today` of active items, oldest first. Only dates since the item was
 	 * created count (the user recorded earlier ones by hand), at most 90 days back.
 	 */
-	private async pending(userId: string, today: string) {
+	private async pending(userId: string, today: string, until = today) {
 		const [rows, handled] = await Promise.all([
 			this.query(userId).where(
 				and(eq(recurringRules.userId, userId), isNull(recurringRules.pausedAt))
@@ -147,7 +148,7 @@ export class RecurringService {
 			const dates = occurrences(
 				{ cadence: fromRrule(rule.rrule), startsOn: rule.startsOn, endsOn: rule.endsOn },
 				from,
-				addDays(today, 1)
+				addDays(until, 1)
 			);
 			for (const dueOn of dates) {
 				if (handled.has(`${rule.id}|${dueOn}`)) continue;
@@ -238,6 +239,30 @@ export class RecurringService {
 		}
 	}
 
+	/** Per item, its dates from `today` on that were already recorded or skipped, in order. */
+	private async handledAhead(
+		userId: string,
+		today: string,
+		ruleId?: string
+	): Promise<Map<string, string[]>> {
+		const rows = await this.db
+			.select({ ruleId: recurringOccurrences.recurringRuleId, dueOn: recurringOccurrences.dueOn })
+			.from(recurringOccurrences)
+			.leftJoin(transactions, eq(transactions.id, recurringOccurrences.transactionId))
+			.where(
+				and(
+					eq(recurringOccurrences.userId, userId),
+					ruleId ? eq(recurringOccurrences.recurringRuleId, ruleId) : undefined,
+					gte(recurringOccurrences.dueOn, today),
+					or(eq(recurringOccurrences.status, 'skipped'), isNull(transactions.deletedAt))
+				)
+			)
+			.orderBy(asc(recurringOccurrences.dueOn));
+		const byRule = new Map<string, string[]>();
+		for (const row of rows) byRule.set(row.ruleId, [...(byRule.get(row.ruleId) ?? []), row.dueOn]);
+		return byRule;
+	}
+
 	/** "ruleId|dueOn" of dates already dealt with (a deleted movement makes its date pending). */
 	private async handledDates(userId: string): Promise<Set<string>> {
 		const rows = await this.db
@@ -277,8 +302,11 @@ export class RecurringService {
 	}
 
 	async list(userId: string, today = todayUtc()): Promise<RecurringItem[]> {
-		const rows = await this.query(userId).orderBy(asc(recurringRules.createdAt));
-		return rows.map((row) => toDto(row, today));
+		const [rows, ahead] = await Promise.all([
+			this.query(userId).orderBy(asc(recurringRules.createdAt)),
+			this.handledAhead(userId, today)
+		]);
+		return rows.map((row) => toDto(row, today, ahead.get(row.rule.id) ?? []));
 	}
 
 	async get(userId: string, id: string, today = todayUtc()): Promise<RecurringItem> {
@@ -286,7 +314,7 @@ export class RecurringService {
 			and(eq(recurringRules.userId, userId), eq(recurringRules.id, id))
 		);
 		if (!row) throw AppError.notFound('Recurring item');
-		return toDto(row, today);
+		return toDto(row, today, (await this.handledAhead(userId, today, id)).get(id) ?? []);
 	}
 
 	async create(userId: string, input: CreateRecurringInput): Promise<RecurringItem> {
@@ -464,7 +492,11 @@ function toCadenceInput(cadence: Cadence): CadenceInput {
 	};
 }
 
-function toDto({ rule, currency, subscription }: Row, today: string): RecurringItem {
+function toDto(
+	{ rule, currency, subscription }: Row,
+	today: string,
+	handledAhead: string[]
+): RecurringItem {
 	const cadence = fromRrule(rule.rrule);
 	const amountMinor = toSafeNumber(rule.amountMinor);
 	return {
@@ -485,8 +517,23 @@ function toDto({ rule, currency, subscription }: Row, today: string): RecurringI
 		websiteUrl: subscription?.websiteUrl ?? null,
 		nextOn: rule.pausedAt
 			? null
-			: nextOccurrence({ cadence, startsOn: rule.startsOn, endsOn: rule.endsOn }, today),
+			: nextUnhandled(
+					{ cadence, startsOn: rule.startsOn, endsOn: rule.endsOn },
+					today,
+					handledAhead
+				),
+		handledAhead,
 		monthlyEquivalentMinor: monthlyEquivalentMinor(amountMinor, cadence),
 		createdAt: rule.createdAt.toISOString()
 	};
+}
+
+/** The first date on or after `today` that wasn't recorded early or skipped. */
+function nextUnhandled(schedule: Schedule, today: string, handled: string[]): string | null {
+	let from = today;
+	for (;;) {
+		const next = nextOccurrence(schedule, from);
+		if (next === null || !handled.includes(next)) return next;
+		from = addDays(next, 1);
+	}
 }

@@ -15,6 +15,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import DueCard from '#lib/components/recurring/due-card.svelte';
+	import DueRecordForm from '#lib/components/recurring/due-record-form.svelte';
 	import Tooltip from '#lib/components/ui/tooltip.svelte';
 	import KpiCard from '#lib/components/ledger/kpi-card.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
@@ -29,6 +30,13 @@
 	type Filter = 'all' | 'subscriptions' | 'bills' | 'income';
 	let filter = $state<Filter>('all');
 	let busy = $state(false);
+	/** "itemId|date" of the upcoming date being recorded early (paid ahead). */
+	let recordingEarly = $state<string | null>(null);
+	/** The next days' dates that can be recorded early, from the pending list. */
+	const earlyDue = (itemId: string, date: string) =>
+		date > data.today
+			? data.due.find((d) => d.recurringId === itemId && d.dueOn === date)
+			: undefined;
 
 	const currency = $derived(data.settings.baseCurrency);
 	const totals = $derived(recurringTotals(data.items, currency));
@@ -173,7 +181,7 @@
 		</a>
 	</section>
 {:else}
-	{#if data.due.length > 0 || data.recorded.length > 0}
+	{#if data.due.some((d) => d.dueOn <= data.today) || data.recorded.length > 0}
 		<div class="mb-6">
 			<DueCard
 				due={data.due}
@@ -183,6 +191,7 @@
 				locale={data.locale}
 				today={data.today}
 				form={form && 'id' in form ? form : null}
+				upcoming={false}
 			/>
 		</div>
 	{/if}
@@ -423,6 +432,7 @@
 								</span>
 								<ul class="min-w-0 space-y-1.5 pb-4">
 									{#each entries as item (item.id)}
+										{@const early = earlyDue(item.id, date)}
 										<li>
 											<Tooltip
 												text={m.recurring_paid_from({
@@ -453,6 +463,26 @@
 													)}
 												</span>
 											</Tooltip>
+											{#if early && recordingEarly !== `${item.id}|${date}`}
+												<button
+													type="button"
+													class="rounded-lg px-1.5 py-0.5 text-label-md text-primary hover:bg-primary-fixed"
+													onclick={() => (recordingEarly = `${item.id}|${date}`)}
+												>
+													{m.due_record_early()}
+												</button>
+											{:else if early}
+												<DueRecordForm
+													item={early}
+													early
+													accounts={data.accounts}
+													locale={data.locale}
+													today={data.today}
+													class="mt-2"
+													oncancel={() => (recordingEarly = null)}
+													ondone={() => (recordingEarly = null)}
+												/>
+											{/if}
 										</li>
 									{/each}
 								</ul>

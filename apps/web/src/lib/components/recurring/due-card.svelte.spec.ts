@@ -55,6 +55,30 @@ describe('DueCard', () => {
 		await expect.element(page.getByRole('button', { name: 'Record' })).toBeVisible();
 	});
 
+	it("offers to record next days' dates early, from today", async () => {
+		await renderCard([item('2026-12-04', 'Salary')]);
+		await expect.element(page.getByRole('heading', { name: 'Coming up' })).toBeVisible();
+		// Folded into one line until opened; no "Skip" for dates that haven't come.
+		await expect.element(page.getByText('in 5 days')).not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Next 7 days (1)' }).click();
+		await expect.element(page.getByText('in 5 days')).toBeVisible();
+		await expect.element(page.getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Record now' }).click();
+		await expect.element(page.getByRole('button', { name: 'Save movement' })).toBeVisible();
+	});
+
+	it('leaves upcoming dates out where the page lists them itself', async () => {
+		const { container } = await render(DueCard, {
+			due: [item('2026-12-04', 'Salary')],
+			accounts: [account],
+			categories: [category],
+			locale: 'en-US',
+			today: '2026-11-29',
+			upcoming: false
+		});
+		expect(container.textContent?.trim()).toBe('');
+	});
+
 	it('shows nothing when nothing is due', async () => {
 		const { container } = await renderCard([]);
 		expect(container.textContent?.trim()).toBe('');
