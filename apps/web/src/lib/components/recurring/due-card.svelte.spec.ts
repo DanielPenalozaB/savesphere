@@ -41,8 +41,8 @@ describe('DueCard', () => {
 	it('lists what is due with how long ago and the amount', async () => {
 		await renderCard([item('2026-11-26'), item('2026-11-29', 'Netflix')]);
 		await expect.element(page.getByRole('heading', { name: /Pending/ })).toBeVisible();
-		await expect.element(page.getByText('3 days ago · Davibank')).toBeVisible();
-		await expect.element(page.getByText('today · Davibank')).toBeVisible();
+		await expect.element(page.getByText('3 days ago · Nov 26 · Davibank')).toBeVisible();
+		await expect.element(page.getByText('today · Nov 29 · Davibank')).toBeVisible();
 		await expect.element(page.getByText('-$185,000').first()).toBeVisible();
 	});
 
@@ -61,7 +61,7 @@ describe('DueCard', () => {
 		// Folded into one line until opened; no "Skip" for dates that haven't come.
 		await expect.element(page.getByText('in 5 days')).not.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Next 7 days (1)' }).click();
-		await expect.element(page.getByText('in 5 days')).toBeVisible();
+		await expect.element(page.getByText('in 5 days · Dec 4')).toBeVisible();
 		await expect.element(page.getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
 		await page.getByRole('button', { name: 'Record now' }).click();
 		await expect.element(page.getByRole('button', { name: 'Save movement' })).toBeVisible();

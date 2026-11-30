@@ -70,6 +70,15 @@
 		const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
 		return (dueOn: string) => relative.format(-daysBetween(dueOn, today), 'day');
 	});
+	/** "5 dic", "Dec 5": the date itself, next to how far it is. */
+	const dayMonth = $derived.by(() => {
+		const format = new Intl.DateTimeFormat(locale, {
+			day: 'numeric',
+			month: 'short',
+			timeZone: 'UTC'
+		});
+		return (date: string) => format.format(new Date(`${date}T00:00:00Z`)).replace('.', '');
+	});
 	const money = (item: Pick<DueRecurring, 'kind' | 'amountMinor' | 'currency'>) =>
 		formatMoney(
 			item.kind === 'expense' ? -item.amountMinor : item.amountMinor,
@@ -121,7 +130,7 @@
 			<div class="min-w-0 flex-1">
 				<p class="truncate text-title-sm">{item.description}</p>
 				<p class="truncate text-body-sm text-on-surface-variant first-letter:uppercase">
-					{when(item.dueOn)} · {accountName.get(item.accountId) ?? ''}
+					{when(item.dueOn)} · {dayMonth(item.dueOn)} · {accountName.get(item.accountId) ?? ''}
 				</p>
 			</div>
 			<span
@@ -180,7 +189,9 @@
 	<li class="py-1.5">
 		<div class="flex items-center gap-3">
 			<span class="min-w-0 flex-1 truncate text-label-lg">{item.description}</span>
-			<span class="shrink-0 text-body-sm text-on-surface-variant">{when(item.dueOn)}</span>
+			<span class="shrink-0 text-body-sm text-on-surface-variant first-letter:uppercase">
+				{when(item.dueOn)} · {dayMonth(item.dueOn)}
+			</span>
 			<span
 				class={[
 					'w-28 shrink-0 text-end text-label-lg tabular-nums',
@@ -305,7 +316,9 @@
 							<div class="min-w-0 flex-1">
 								<p class="truncate text-label-lg">{record.description}</p>
 								<p class="truncate text-body-sm text-on-surface-variant first-letter:uppercase">
-									{when(record.dueOn)} · {accountName.get(record.accountId) ?? ''}
+									{when(record.dueOn)} · {dayMonth(record.dueOn)} · {accountName.get(
+										record.accountId
+									) ?? ''}
 								</p>
 							</div>
 							<span
