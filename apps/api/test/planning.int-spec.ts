@@ -1,0 +1,220 @@
+import { createTestApp, signUp, type TestApp } from './helpers/app.js';
+
+type Agent = Awaited<ReturnType<typeof signUp>>['agent'];
+
+const today = new Date().toISOString().slice(0, 10);
+const addDays = (date: string, days: number) =>
+	new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+
+async function setup(agent: Agent) {
+	await agent.patch('/api/me/settings').send({ baseCurrency: 'COP' }).expect(200);
+	const account = (kind: string, name: string, openingBalanceMinor?: number) =>
+		agent
+			.post('/api/accounts')
+			.send({ name, kind, currency: 'COP', openingBalanceMinor })
+			.expect(201)
+			.then((res) => res.body.data.id as string);
+	const checking = await account('checking', 'Nómina', 300_000_000);
+	const card = await account('credit_card', 'Visa');
+	const categories = (await agent.get('/api/categories').expect(200)).body.data as {
+		id: string;
+		kind: string;
+	}[];
+	const expense = categories.find((c) => c.kind === 'expense')!.id;
+	const income = categories.find((c) => c.kind === 'income')!.id;
+	const item = (body: Record<string, unknown>) =>
+		agent
+			.post('/api/recurring')
+			.send({ cadence: { frequency: 'weekly', weekday }, startsOn: today, ...body })
+			.expect(201);
+	return { checking, card, expense, income, item };
+}
+
+describe('planning projection', () => {
+	let t: TestApp;
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	afterAll(() => t.close());
+
+	it('projects available money from balances and recurring items', async () => {
+		const { agent } = await signUp(t.app);
+		const { checking, card, expense, income, item } = await setup(agent);
+		await item({
+			kind: 'expense',
+			description: 'Gym',
+			amountMinor: 10_000_000,
+			accountId: checking,
+			categoryId: expense
+		});
+		await item({
+			kind: 'income',
+			description: 'Freelance',
+			amountMinor: 50_000_000,
+			accountId: checking,
+			categoryId: income
+		});
+		// Charged to the card: it moves the debt, not the money available.
+		await item({
+			kind: 'expense',
+			description: 'Streaming',
+			amountMinor: 4_000_000,
+			accountId: card,
+			categoryId: expense
+		});
+
+		const res = await agent.get(`/api/planning/projection?today=${today}&days=14`).expect(200);
+		const projection = res.body.data;
+		expect(projection).toMatchObject({
+			currency: 'COP',
+			today,
+			startMinor: 300_000_000,
+			cushionIsDefault: true,
+			onDebtCount: 1
+		});
+		expect(projection.points).toHaveLength(15);
+		// Today's dates are due but not recorded: they leave (and arrive) today.
+		expect(projection.points[0]).toMatchObject({ date: today, balanceMinor: 340_000_000 });
+		expect(projection.points[7]).toMatchObject({
+			date: addDays(today, 7),
+			balanceMinor: 380_000_000
+		});
+		expect(projection.points[7].events.map((e: { label: string }) => e.label)).toEqual([
+			'Freelance',
+			'Gym'
+		]);
+		// Gym + Streaming every week ≈ 4.35 weeks a month; the cushion is 10% of that.
+		expect(projection.monthlyExpensesMinor).toBeGreaterThan(projection.monthlyIncomeMinor / 5);
+		expect(projection.cushionMinor).toBe(
+			Math.round(projection.monthlyExpensesMinor / 10 / 100) * 100
+		);
+	});
+
+	it('keeps a cushion the user sets, until the base currency changes', async () => {
+		const { agent } = await signUp(t.app);
+		await setup(agent);
+		await agent.patch('/api/me/settings').send({ cushionMinor: 50_000_000 }).expect(200);
+		const custom = await agent.get('/api/planning/projection').expect(200);
+		expect(custom.body.data).toMatchObject({ cushionMinor: 50_000_000, cushionIsDefault: false });
+
+		// Saving the same currency keeps it; another currency resets it.
+		await agent.patch('/api/me/settings').send({ baseCurrency: 'COP' }).expect(200);
+		expect((await agent.get('/api/me/settings').expect(200)).body.data.cushionMinor).toBe(
+			50_000_000
+		);
+		await agent.patch('/api/me/settings').send({ baseCurrency: 'USD' }).expect(200);
+		const reset = await agent.get('/api/planning/projection').expect(200);
+		expect(reset.body.data).toMatchObject({
+			currency: 'USD',
+			cushionIsDefault: true,
+			startMinor: 0
+		});
+	});
+
+	it('returns what happened since the last payday', async () => {
+		const { agent } = await signUp(t.app);
+		const { checking, expense, income, item } = await setup(agent);
+		const savings = (
+			await agent
+				.post('/api/accounts')
+				.send({ name: 'Ahorros', kind: 'savings', currency: 'COP' })
+				.expect(201)
+		).body.data.id as string;
+		const payday = addDays(today, -3);
+		await item({
+			kind: 'income',
+			description: 'Salary',
+			amountMinor: 100_000_000,
+			accountId: checking,
+			categoryId: income,
+			cadence: { frequency: 'weekly', weekday: new Date(`${payday}T00:00:00Z`).getUTCDay() },
+			startsOn: addDays(today, -30)
+		});
+		const record = (body: Record<string, unknown>, daysAgo: number) =>
+			agent
+				.post('/api/transactions')
+				.send({ ...body, occurredAt: `${addDays(today, -daysAgo)}T12:00:00.000Z` })
+				.expect(201);
+		const spend = { kind: 'expense', accountId: checking, categoryId: expense };
+		await record(
+			{
+				kind: 'income',
+				accountId: checking,
+				categoryId: income,
+				amountMinor: 100_000_000,
+				description: 'Salary'
+			},
+			3
+		);
+		await record({ ...spend, amountMinor: 20_000_000, description: 'Market' }, 2);
+		await record({ ...spend, amountMinor: 1_000_000, description: 'Before payday' }, 5);
+		// Between two available accounts: the total doesn't move.
+		await record(
+			{ kind: 'transfer', fromAccountId: checking, toAccountId: savings, amountMinor: 5_000_000 },
+			1
+		);
+
+		const res = await agent.get(`/api/planning/projection?today=${today}&days=14`).expect(200);
+		const projection = res.body.data;
+		expect(projection.startMinor).toBe(379_000_000);
+		expect(projection.lastPayday).toBe(payday);
+		// The opening balance is dated today, so it shows up today, not in the past.
+		expect(
+			projection.history.map((p: { date: string; balanceMinor: number }) => [
+				p.date,
+				p.balanceMinor
+			])
+		).toEqual([
+			[payday, 99_000_000],
+			[addDays(today, -2), 79_000_000],
+			[addDays(today, -1), 79_000_000]
+		]);
+		expect(projection.history[1].events).toMatchObject([
+			{ label: 'Market', amountMinor: -20_000_000 }
+		]);
+		expect(projection.history[2].events).toEqual([]);
+	});
+
+	it('takes payday from the day the salary was recorded, not its scheduled date', async () => {
+		const { agent } = await signUp(t.app);
+		const { checking, income, item } = await setup(agent);
+		const due = addDays(today, -2);
+		await item({
+			kind: 'income',
+			description: 'Salary',
+			amountMinor: 100_000_000,
+			accountId: checking,
+			categoryId: income,
+			cadence: { frequency: 'weekly', weekday: new Date(`${due}T00:00:00Z`).getUTCDay() },
+			startsOn: addDays(today, -30)
+		});
+		// Entered by hand (not from the recurring item), paid a day early.
+		await agent
+			.post('/api/transactions')
+			.send({
+				kind: 'income',
+				accountId: checking,
+				categoryId: income,
+				amountMinor: 100_000_000,
+				occurredAt: `${addDays(today, -3)}T12:00:00.000Z`
+			})
+			.expect(201);
+
+		const res = await agent.get(`/api/planning/projection?today=${today}&days=14`).expect(200);
+		expect(res.body.data.lastPayday).toBe(addDays(today, -3));
+		expect(res.body.data.history[0]).toMatchObject({ date: addDays(today, -3) });
+	});
+
+	it('has no history without recurring income', async () => {
+		const { agent } = await signUp(t.app);
+		await setup(agent);
+		const res = await agent.get(`/api/planning/projection?today=${today}`).expect(200);
+		expect(res.body.data).toMatchObject({ lastPayday: null, history: [] });
+	});
+
+	it('rejects a horizon out of range', async () => {
+		const { agent } = await signUp(t.app);
+		await agent.get('/api/planning/projection?days=500').expect(422);
+	});
+});

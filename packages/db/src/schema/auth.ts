@@ -1,6 +1,6 @@
 import { boolean, char, check, index, pgTable, smallint, text, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import { createdAt, pk, timestamptz, updatedAt } from './_helpers.js';
+import { createdAt, minor, pk, timestamptz, updatedAt } from './_helpers.js';
 import { currencies } from './reference.js';
 
 // users / sessions / auth_accounts / verifications follow the Better Auth core schema.
@@ -83,11 +83,14 @@ export const userSettings = pgTable(
 		monthStartDay: smallint('month_start_day').notNull().default(1),
 		/** User opt-out: AI stays off even when a key is configured. */
 		aiEnabled: boolean('ai_enabled').notNull().default(true),
+		/** Minimum available money the planner keeps, in the base currency; null = 10% of fixed expenses. */
+		cushionMinor: minor('cushion_minor'),
 		onboardedAt: timestamptz('onboarded_at'),
 		updatedAt: updatedAt()
 	},
 	(t) => [
 		check('user_settings_week_start_check', sql`${t.weekStartsOn} BETWEEN 0 AND 6`),
-		check('user_settings_month_start_check', sql`${t.monthStartDay} BETWEEN 1 AND 28`)
+		check('user_settings_month_start_check', sql`${t.monthStartDay} BETWEEN 1 AND 28`),
+		check('user_settings_cushion_check', sql`${t.cushionMinor} IS NULL OR ${t.cushionMinor} >= 0`)
 	]
 );

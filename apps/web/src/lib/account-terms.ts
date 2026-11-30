@@ -45,7 +45,7 @@ export function termFieldsFor(kind: AccountKind): readonly TermField[] {
 }
 
 /** Debts charge interest; everything else earns it. */
-export const isDebt = (kind: AccountKind) => kind === 'credit_card' || kind === 'loan';
+export { isDebtKind as isDebt } from '@savesphere/contracts';
 
 /** Only savings and checking accounts pay (or can be exempt from) the 4x1000. */
 export const hasGmf = (kind: AccountKind) => kind === 'savings' || kind === 'checking';

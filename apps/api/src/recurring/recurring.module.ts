@@ -7,6 +7,7 @@ import { RecurringService } from './recurring.service.js';
 @Module({
 	imports: [TransactionsModule],
 	controllers: [RecurringController],
-	providers: [RecurringService, RecurringScheduler]
+	providers: [RecurringService, RecurringScheduler],
+	exports: [RecurringService]
 })
 export class RecurringModule {}
