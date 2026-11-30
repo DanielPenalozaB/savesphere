@@ -431,6 +431,32 @@ describe('recurring items', () => {
 			expect(off.body.data).toMatchObject({ autoPost: false, autoPostFrom: null });
 		});
 
+		it('records a date early, so the automatic pass and the upcoming dates skip it', async () => {
+			const { agent } = await signUp(t.app);
+			const salary = await item(agent, true);
+			const next = addDays(today, 7);
+			// Pending only covers today; with `ahead`, next week's date shows up to record early.
+			expect(
+				(await agent.get(`/api/recurring/due?today=${today}&ahead=7`).expect(200)).body.data.map(
+					(d: { dueOn: string }) => d.dueOn
+				)
+			).toEqual([next]);
+
+			// Paid a day early.
+			await agent
+				.post(`/api/recurring/${salary.id}/occurrences`)
+				.send({ action: 'post', dueOn: next, occurredAt: `${addDays(next, -1)}T15:00:00.000Z` })
+				.expect(201);
+			const listed = (await agent.get(`/api/recurring?today=${today}`).expect(200)).body.data[0];
+			// Today's date was recorded automatically when pending was asked for.
+			expect(listed).toMatchObject({ handledAhead: [today, next], nextOn: addDays(today, 14) });
+
+			// On its date, nothing is recorded twice.
+			await agent.get(`/api/recurring/due?today=${next}`).expect(200);
+			const incomes = (await agent.get('/api/transactions?kind=income').expect(200)).body.data;
+			expect(incomes.items).toHaveLength(2);
+		});
+
 		it("runs as a scheduled pass in each user's time zone", async () => {
 			const { agent } = await signUp(t.app);
 			await item(agent, true);

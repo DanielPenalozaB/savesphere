@@ -19,6 +19,8 @@ export interface RecurringFlow {
 	/** Signed: + income, − expense. */
 	amountMinor: number;
 	schedule: Schedule;
+	/** Dates already recorded or skipped (e.g. a salary recorded the day before): left out. */
+	except?: readonly string[];
 }
 
 export interface CashFlowPoint {
@@ -63,6 +65,7 @@ export function projectCashFlow(input: {
 	const to = addDays(today, days + 1);
 	for (const flow of flows) {
 		for (const date of occurrences(flow.schedule, from, to)) {
+			if (flow.except?.includes(date)) continue;
 			add(date, { id: flow.id, label: flow.label, amountMinor: flow.amountMinor });
 		}
 	}

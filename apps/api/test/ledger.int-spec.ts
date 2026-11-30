@@ -307,4 +307,112 @@ describe('accounts & ledger', () => {
 			).rejects.toMatchObject({ cause: { code: '23503' } });
 		});
 	});
+
+	it('edits a movement, rebuilding its entries so balances follow', async () => {
+		const { agent } = await signUp(t.app);
+		const wallet = await createAccount(agent, {
+			name: 'Wallet',
+			kind: 'cash',
+			currency: 'COP',
+			openingBalanceMinor: 100_000
+		});
+		const bank = await createAccount(agent, { name: 'Bank', kind: 'savings', currency: 'COP' });
+		const expense = await categoryId(agent, 'expense');
+		const income = await categoryId(agent, 'income');
+		const created = await agent
+			.post('/api/transactions')
+			.send({
+				kind: 'expense',
+				accountId: wallet.id,
+				categoryId: expense,
+				amountMinor: 1_250,
+				occurredAt: '2026-11-27T17:00:00.000Z',
+				description: 'Lunch'
+			})
+			.expect(201);
+		const id = created.body.data.id as string;
+
+		// Wrong amount, date and account.
+		const edited = await agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'expense',
+				accountId: bank.id,
+				categoryId: expense,
+				amountMinor: 2_000,
+				occurredAt: '2026-11-28T17:00:00.000Z',
+				description: 'Qbano',
+				note: 'Fixed'
+			})
+			.expect(200);
+		expect(edited.body.data).toMatchObject({
+			id,
+			kind: 'expense',
+			description: 'Qbano',
+			note: 'Fixed',
+			occurredAt: '2026-11-28T17:00:00.000Z',
+			entries: [{ accountId: bank.id, amountMinor: -2_000 }]
+		});
+		expect(await balance(agent, wallet.id)).toBe(100_000);
+		expect(await balance(agent, bank.id)).toBe(-2_000);
+
+		// It was an income, not an expense; then a transfer.
+		await agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'income',
+				accountId: bank.id,
+				categoryId: income,
+				amountMinor: 2_000,
+				occurredAt: now()
+			})
+			.expect(200);
+		expect(await balance(agent, bank.id)).toBe(2_000);
+		await agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'transfer',
+				fromAccountId: wallet.id,
+				toAccountId: bank.id,
+				amountMinor: 500,
+				occurredAt: now()
+			})
+			.expect(200);
+		expect(await balance(agent, wallet.id)).toBe(99_500);
+		expect(await balance(agent, bank.id)).toBe(500);
+
+		// Same rules as creating one; other users' or deleted movements are not found.
+		await agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'income',
+				accountId: bank.id,
+				categoryId: expense,
+				amountMinor: 1,
+				occurredAt: now()
+			})
+			.expect(422);
+		const other = await signUp(t.app);
+		await other.agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'transfer',
+				fromAccountId: wallet.id,
+				toAccountId: bank.id,
+				amountMinor: 1,
+				occurredAt: now()
+			})
+			.expect(404);
+		await agent.delete(`/api/transactions/${id}`).expect(200);
+		await agent
+			.put(`/api/transactions/${id}`)
+			.send({
+				kind: 'transfer',
+				fromAccountId: wallet.id,
+				toAccountId: bank.id,
+				amountMinor: 1,
+				occurredAt: now()
+			})
+			.expect(404);
+	});
 });

@@ -126,14 +126,17 @@ fees and insurances, with their yearly cost and how much of it can be cancelled.
 linked to a savings account; adding or taking out money with a source account records a real
 transfer (linked from the allocation), while money added without one stays an earmark. Accounts
 can be renamed, change type before they have movements, and be brought in line with the bank
-with a balance adjustment. Recurring items (fixed income and expenses, and subscriptions as a
+with a balance adjustment. Movements can be edited (`PUT /transactions/:id` rebuilds their entries; one that
+funds a goal keeps its accounts and the goal follows its amount). Recurring items (fixed income and expenses, and subscriptions as a
 flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
 weekly, monthly on a day or on a weekday by position such as the last Friday, or specific months
 a year; missing days fall on the month's last day). The
 Subscriptions page shows their monthly and yearly cost, the share of recurring income they take,
 the next 15 days and the cost per paying account. Each date an item falls on is due until it's
 recorded as a movement or skipped (`recurring_occurrences`, one row per item and date, so nothing
-is recorded twice; deleting the movement makes the date pending again). The "Pendientes" card on
+is recorded twice; deleting the movement makes the date pending again). A date of the next 7 days can
+be recorded early (a salary paid ahead): it then leaves the upcoming dates, the item's next date
+and the projection, and automatic recording skips it. The "Pendientes" card on
 the Panel and Subscriptions lists due dates since the item was created (90 days at most) and
 records them with an editable amount, account and date. Items marked automatic (`auto_post`) are
 recorded at their usual amount by `RecurringScheduler`, a timer inside the API

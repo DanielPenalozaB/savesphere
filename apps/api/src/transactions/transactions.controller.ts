@@ -7,18 +7,21 @@ import {
 	Param,
 	ParseUUIDPipe,
 	Post,
+	Put,
 	Query
 } from '@nestjs/common';
 import {
 	createTransactionSchema,
 	listTransactionsQuerySchema,
 	transactionSummaryQuerySchema,
+	updateTransactionSchema,
 	type CreateTransactionInput,
 	type ListTransactionsQuery,
 	type Transaction,
 	type TransactionPage,
 	type TransactionSummary,
-	type TransactionSummaryQuery
+	type TransactionSummaryQuery,
+	type UpdateTransactionInput
 } from '@savesphere/contracts';
 import { CurrentUser, type AuthUser } from '../auth/auth.decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -56,6 +59,15 @@ export class TransactionsController {
 		@Body(new ZodValidationPipe(createTransactionSchema)) body: CreateTransactionInput
 	): Promise<Transaction> {
 		return this.transactions.create(user.id, body);
+	}
+
+	@Put(':id')
+	update(
+		@CurrentUser() user: AuthUser,
+		@Param('id', ParseUUIDPipe) id: string,
+		@Body(new ZodValidationPipe(updateTransactionSchema)) body: UpdateTransactionInput
+	): Promise<Transaction> {
+		return this.transactions.update(user.id, id, body);
 	}
 
 	@Delete(':id')

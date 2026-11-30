@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { toTransactionInput, type TransactionFormValues } from './transaction-form.ts';
+import type { Transaction } from '@savesphere/contracts';
+import {
+	toFormValues,
+	toTransactionInput,
+	type TransactionFormValues
+} from './transaction-form.ts';
 
 const ctx = {
 	accounts: [
@@ -92,5 +97,54 @@ describe('toTransactionInput', () => {
 	it('keeps a well-formed idempotency key', () => {
 		const clientRef = '0192f0c4-7d3e-7a2b-9c1d-4e5f6a7b8c9d';
 		expect(toTransactionInput(values({ clientRef }), ctx)).toMatchObject({ input: { clientRef } });
+	});
+});
+
+describe('editing', () => {
+	const tx = (overrides: Partial<Transaction>): Transaction => ({
+		id: '00000000-0000-7000-8000-000000000009',
+		kind: 'expense',
+		categoryId: 'food',
+		occurredAt: '2026-10-23T18:30:00.000Z',
+		description: 'Café',
+		note: null,
+		source: 'app',
+		entries: [{ accountId: 'cop-1', amountMinor: -2_850_000 }],
+		createdAt: '2026-10-23T18:30:00.000Z',
+		...overrides
+	});
+
+	it('turns a movement back into form values, in the user time zone', () => {
+		expect(toFormValues(tx({}), ctx)).toEqual(values({}));
+		expect(
+			toFormValues(
+				tx({
+					kind: 'transfer',
+					categoryId: null,
+					entries: [
+						{ accountId: 'cop-1', amountMinor: -400_000_000 },
+						{ accountId: 'usd-1', amountMinor: 10_000 }
+					]
+				}),
+				ctx
+			)
+		).toMatchObject({
+			kind: 'transfer',
+			amount: '4.000.000',
+			amountReceived: '100',
+			accountId: 'cop-1',
+			toAccountId: 'usd-1'
+		});
+		expect(toFormValues(tx({ kind: 'adjustment' }), ctx)).toBeNull();
+	});
+
+	it('keeps the original time when the day stays the same', () => {
+		const original = { date: '2026-10-23', occurredAt: '2026-10-23T18:30:00.000Z' };
+		const same = toTransactionInput(values({ amount: '30.000' }), { ...ctx, original });
+		expect(same).toMatchObject({
+			input: { amountMinor: 3_000_000, occurredAt: original.occurredAt }
+		});
+		const moved = toTransactionInput(values({ date: '2026-10-20' }), { ...ctx, original });
+		expect(moved).toMatchObject({ input: { occurredAt: '2026-10-20T17:00:00.000Z' } });
 	});
 });

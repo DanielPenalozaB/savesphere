@@ -53,6 +53,13 @@ export const createTransactionSchema = z.discriminatedUnion('kind', [
 ]);
 export type CreateTransactionInput = z.infer<typeof createTransactionSchema>;
 
+/**
+ * Replaces a movement with corrected values (its entries are rebuilt). Same shape as creating
+ * one; `clientRef` is ignored.
+ */
+export const updateTransactionSchema = createTransactionSchema;
+export type UpdateTransactionInput = CreateTransactionInput;
+
 export const listTransactionsQuerySchema = z.object({
 	accountId: id.optional(),
 	categoryId: id.optional(),

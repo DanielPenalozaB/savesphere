@@ -17,6 +17,8 @@ export interface TransactionView {
 	tone: 'income' | 'expense' | 'neutral';
 	icon: Component<SVGAttributes<SVGSVGElement>>;
 	occurredAt: string;
+	/** Expenses, income and transfers can be edited; balance adjustments are redone instead. */
+	editable: boolean;
 }
 
 /** Turns a ledger transaction (header + entries) into what a list row shows. */
@@ -34,7 +36,8 @@ export function describeTransaction(
 		id: tx.id,
 		accountName: account?.name ?? '—',
 		currency: account?.currency ?? 'USD',
-		occurredAt: tx.occurredAt
+		occurredAt: tx.occurredAt,
+		editable: tx.kind !== 'adjustment'
 	};
 
 	if (tx.kind === 'transfer') {

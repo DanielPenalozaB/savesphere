@@ -1,6 +1,6 @@
-import type { Account, Category, CreateTransactionInput } from '@savesphere/contracts';
+import type { Account, Category, CreateTransactionInput, Transaction } from '@savesphere/contracts';
 import { zonedDate, zonedTimeToUtc } from '#lib/dates.ts';
-import { parseAmount } from '#lib/money.ts';
+import { formatMoney, parseAmount } from '#lib/money.ts';
 
 export type TransactionFormError =
 	'amount' | 'account' | 'category' | 'same_account' | 'amount_received';
@@ -24,6 +24,8 @@ interface Context {
 	locale: string;
 	timeZone: string;
 	now?: Date;
+	/** When editing: the movement's day and time, kept if the day doesn't change. */
+	original?: { date: string; occurredAt: string };
 }
 
 const text = (data: FormData, name: string) => {
@@ -53,7 +55,7 @@ export function readTransactionForm(data: FormData): TransactionFormValues {
  */
 export function toTransactionInput(
 	values: TransactionFormValues,
-	{ accounts, categories, locale, timeZone, now = new Date() }: Context
+	{ accounts, categories, locale, timeZone, now = new Date(), original }: Context
 ): { input: CreateTransactionInput } | { error: TransactionFormError } {
 	const account = accounts.find((candidate) => candidate.id === values.accountId);
 	if (!account) return { error: 'account' };
@@ -62,9 +64,11 @@ export function toTransactionInput(
 
 	const today = zonedDate(now, timeZone);
 	const occurredAt =
-		!/^\d{4}-\d{2}-\d{2}$/.test(values.date) || values.date === today
-			? now.toISOString()
-			: zonedTimeToUtc(values.date, '12:00', timeZone).toISOString();
+		original && (values.date === original.date || values.date === '')
+			? original.occurredAt
+			: !/^\d{4}-\d{2}-\d{2}$/.test(values.date) || values.date === today
+				? now.toISOString()
+				: zonedTimeToUtc(values.date, '12:00', timeZone).toISOString();
 	const common = {
 		occurredAt,
 		description: values.description || undefined,
@@ -102,5 +106,38 @@ export function toTransactionInput(
 			amountMinor,
 			...common
 		}
+	};
+}
+
+/**
+ * A saved movement as form values, to edit it: amounts as the user would type them, the day in
+ * their time zone. Balance adjustments aren't edited with this form (null).
+ */
+export function toFormValues(
+	tx: Transaction,
+	{ accounts, locale, timeZone }: Pick<Context, 'accounts' | 'locale' | 'timeZone'>
+): TransactionFormValues | null {
+	if (tx.kind === 'adjustment') return null;
+	const plain = (amountMinor: number, accountId: string | undefined) => {
+		const currency = accounts.find((a) => a.id === accountId)?.currency ?? 'USD';
+		return formatMoney(Math.abs(amountMinor), currency, locale, { plain: true });
+	};
+	const from = tx.entries.find((e) => e.amountMinor < 0) ?? tx.entries[0];
+	const to = tx.entries.find((e) => e.amountMinor > 0);
+	const transfer = tx.kind === 'transfer';
+	const crossCurrency =
+		transfer &&
+		accounts.find((a) => a.id === from?.accountId)?.currency !==
+			accounts.find((a) => a.id === to?.accountId)?.currency;
+	return {
+		kind: tx.kind,
+		amount: plain(from?.amountMinor ?? 0, from?.accountId),
+		amountReceived: crossCurrency && to ? plain(to.amountMinor, to.accountId) : '',
+		accountId: (transfer ? from?.accountId : tx.entries[0]?.accountId) ?? '',
+		toAccountId: transfer ? (to?.accountId ?? '') : '',
+		categoryId: tx.categoryId ?? '',
+		date: zonedDate(new Date(tx.occurredAt), timeZone),
+		description: tx.description ?? '',
+		clientRef: ''
 	};
 }

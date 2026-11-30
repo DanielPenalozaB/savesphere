@@ -99,7 +99,10 @@ export interface UpcomingCharge {
 	date: string;
 }
 
-/** Dates active items fall on in [today, today + days), soonest first. */
+/**
+ * Dates active items fall on in [today, today + days), soonest first, without the ones already
+ * recorded early or skipped.
+ */
 export function upcoming(
 	items: readonly RecurringItem[],
 	today: string,
@@ -115,7 +118,9 @@ export function upcoming(
 				{ cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
 				today,
 				end
-			).map((date) => ({ item, date }))
+			)
+				.filter((date) => !item.handledAhead.includes(date))
+				.map((date) => ({ item, date }))
 		)
 		.sort(
 			(a, b) => a.date.localeCompare(b.date) || a.item.description.localeCompare(b.item.description)

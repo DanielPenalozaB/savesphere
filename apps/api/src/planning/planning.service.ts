@@ -82,7 +82,8 @@ export class PlanningService {
 				categoryId: item.categoryId,
 				label: item.description,
 				amountMinor: signed(item.kind, item.amountMinor),
-				schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn }
+				schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
+				except: item.handledAhead
 			}));
 		const { points, lowest } = projectCashFlow({
 			today,

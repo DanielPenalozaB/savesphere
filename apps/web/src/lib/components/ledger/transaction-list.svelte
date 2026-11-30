@@ -1,9 +1,11 @@
 <script lang="ts">
 	import IconDelete from '~icons/material-symbols/delete-outline';
 	import IconMore from '~icons/material-symbols/more-vert';
+	import IconEdit from '~icons/material-symbols/edit-outline';
 	import { flip } from 'svelte/animate';
 	import { fade, fly } from 'svelte/transition';
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { zonedDate } from '#lib/dates.ts';
 	import { groupByDay } from '#lib/insights.ts';
@@ -101,25 +103,37 @@
 		>
 			<IconMore class="size-5" aria-hidden="true" />
 		</summary>
-		<form
-			method="POST"
-			action={deleteAction}
-			use:enhance={() =>
-				async ({ result, update }) => {
-					if (result.type === 'success') toast(m.tx_deleted());
-					await update();
-				}}
+		<div
 			class="absolute right-0 z-20 mt-1 w-44 rounded-2xl bg-surface-container-lowest p-2 shadow-lg ring-1 ring-surface-container-high"
 		>
-			<input type="hidden" name="id" value={tx.id} />
-			<button
-				type="submit"
-				class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-lg text-error hover:bg-error-container"
+			{#if tx.editable}
+				<a
+					href={resolve('/(app)/activity/[id]/edit', { id: tx.id })}
+					class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-lg text-on-surface hover:bg-surface-container-low"
+				>
+					<IconEdit class="size-5" aria-hidden="true" />
+					{m.tx_edit()}
+				</a>
+			{/if}
+			<form
+				method="POST"
+				action={deleteAction}
+				use:enhance={() =>
+					async ({ result, update }) => {
+						if (result.type === 'success') toast(m.tx_deleted());
+						await update();
+					}}
 			>
-				<IconDelete class="size-5" aria-hidden="true" />
-				{m.tx_delete()}
-			</button>
-		</form>
+				<input type="hidden" name="id" value={tx.id} />
+				<button
+					type="submit"
+					class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-lg text-error hover:bg-error-container"
+				>
+					<IconDelete class="size-5" aria-hidden="true" />
+					{m.tx_delete()}
+				</button>
+			</form>
+		</div>
 	</details>
 {/snippet}
 

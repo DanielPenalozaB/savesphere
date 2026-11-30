@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import AccountForm from '#lib/components/ledger/account-form.svelte';
 	import TransactionForm from '#lib/components/ledger/transaction-form.svelte';
@@ -27,11 +26,7 @@
 			clientRef={data.clientRef}
 			values={form?.values}
 			error={form?.error}
+			cancelLink
 		/>
-		<p class="mt-4 text-center">
-			<a href={resolve('activity')} class="text-label-lg text-primary hover:underline">
-				{m.tx_cancel()}
-			</a>
-		</p>
 	{/if}
 </div>

@@ -30,6 +30,13 @@
 		/** Called after a successful save instead of navigating (the sheet closes itself). */
 		onsaved?: () => void;
 		oncancel?: () => void;
+		/** On a full page: "Cancel" links back to Activity (works before the page loads). */
+		cancelLink?: boolean;
+		/** Where it posts: a new movement by default, or an edit page's action. */
+		action?: string;
+		submitLabel?: string;
+		/** When editing: the movement's current entries, left out of the balances it checks. */
+		excluded?: { accountId: string; amountMinor: number }[];
 	}
 
 	let {
@@ -40,7 +47,11 @@
 		values = null,
 		error = $bindable(null),
 		onsaved,
-		oncancel
+		oncancel,
+		cancelLink = false,
+		action = resolve('activity/new'),
+		submitLabel = m.tx_save(),
+		excluded = []
 	}: Props = $props();
 
 	// svelte-ignore state_referenced_locally
@@ -84,9 +95,13 @@
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 	const locale = $derived(page.data.locale ?? getLocale());
 	/** Below zero after this movement: warn, but let it through (it happened at the bank). */
+	/** Balances without this movement, when editing it. */
+	const balanceOf = (a: Account) =>
+		a.balanceMinor -
+		excluded.filter((e) => e.accountId === a.id).reduce((t, e) => t + e.amountMinor, 0);
 	const overdraft = $derived(
 		overdraftAfter(
-			account,
+			account && { kind: account.kind, balanceMinor: balanceOf(account) },
 			kind,
 			account ? parseAmount(amountText, account.currency, locale) : null
 		)
@@ -106,7 +121,7 @@
 
 <form
 	method="POST"
-	action={resolve('activity/new')}
+	{action}
 	class="space-y-5"
 	use:enhance={() => {
 		busy = true;
@@ -264,6 +279,13 @@
 			>
 				{m.tx_cancel()}
 			</button>
+		{:else if cancelLink}
+			<a
+				href={resolve('activity')}
+				class="rounded-2xl px-6 py-3 text-center text-label-lg text-on-surface-variant hover:bg-surface-container-low"
+			>
+				{m.tx_cancel()}
+			</a>
 		{/if}
 		<button
 			type="submit"
@@ -271,7 +293,7 @@
 			aria-busy={busy}
 			class="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
 		>
-			{#if busy}<Spinner />{/if}{overdraft !== null ? m.tx_save_anyway() : m.tx_save()}
+			{#if busy}<Spinner />{/if}{overdraft !== null ? m.tx_save_anyway() : submitLabel}
 		</button>
 	</div>
 </form>
