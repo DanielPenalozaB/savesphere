@@ -4,6 +4,10 @@
 		label: string;
 		/** Language of the label, when it isn't the UI's (e.g. "Español" in an English UI). */
 		lang?: string;
+		/** Shown at the end of the option and the field, e.g. an account's balance. */
+		detail?: string;
+		/** Marks the detail as negative (a debt, an overdrawn account). */
+		negative?: boolean;
 	}
 </script>
 
@@ -85,6 +89,16 @@
 		]}
 	>
 		<span class="truncate" lang={selected?.lang}>{selected?.label ?? ''}</span>
+		{#if selected?.detail}
+			<span
+				class={[
+					'ms-auto shrink-0 tabular-nums',
+					selected.negative ? 'text-error' : 'text-on-surface-variant'
+				]}
+			>
+				{selected.detail}
+			</span>
+		{/if}
 		<IconDown class="size-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
 	</Select.Trigger>
 	<Select.Portal to={layer.portalTo}>
@@ -106,6 +120,16 @@
 					>
 						{#snippet children({ selected: isSelected })}
 							<span class="flex-1 truncate" lang={item.lang}>{item.label}</span>
+							{#if item.detail}
+								<span
+									class={[
+										'shrink-0 text-body-sm tabular-nums',
+										item.negative ? 'text-error' : 'text-on-surface-variant'
+									]}
+								>
+									{item.detail}
+								</span>
+							{/if}
 							{#if isSelected}
 								<IconCheck class="size-4 shrink-0 text-primary" aria-hidden="true" />
 							{/if}

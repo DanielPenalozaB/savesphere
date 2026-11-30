@@ -6,18 +6,29 @@ const isoDate = z.iso.date();
 const interval = z.number().int().min(1).max(99).default(1);
 const dayOfMonth = z.number().int().min(1).max(31);
 
+const weekday = z.number().int().min(0).max(6);
+
 /**
- * How often an item repeats. A day that doesn't exist in a month (31 in April) falls on the
+ * How often an item repeats. Monthly items fall on a day of the month or on a weekday by its
+ * position ("last Friday"). A day that doesn't exist in a month (31 in April) falls on the
  * month's last day.
  */
-export const cadenceSchema = z.discriminatedUnion('frequency', [
+export const cadenceSchema = z.union([
 	z.object({
 		frequency: z.literal('weekly'),
 		interval,
 		/** 0 = Sunday … 6 = Saturday. */
-		weekday: z.number().int().min(0).max(6)
+		weekday
 	}),
 	z.object({ frequency: z.literal('monthly'), interval, dayOfMonth }),
+	z.object({
+		frequency: z.literal('monthly'),
+		interval,
+		/** 0 = Sunday … 6 = Saturday. */
+		weekday,
+		/** Which one in the month: 1–4, or -1 for the last (a salary on the last Friday). */
+		weekOfMonth: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(-1)])
+	}),
 	z.object({
 		frequency: z.literal('yearly'),
 		interval,

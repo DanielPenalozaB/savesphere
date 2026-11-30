@@ -8,6 +8,9 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import IconWarning from '~icons/material-symbols/warning-outline';
+	import { formatMoney, parseAmount } from '#lib/money.ts';
+	import { overdraftAfter } from '#lib/transactions.ts';
 	import Spinner from '#lib/components/spinner.svelte';
 	import type {
 		TransactionFormError,
@@ -51,6 +54,7 @@
 	);
 	let categoryId = $state(initial?.categoryId ?? '');
 	let busy = $state(false);
+	let amountText = $state(initial?.amount ?? '');
 
 	const account = $derived(accounts.find((a) => a.id === accountId));
 	const toAccount = $derived(accounts.find((a) => a.id === toAccountId));
@@ -78,9 +82,26 @@
 	};
 	const inputClass =
 		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
-	const accountItems = $derived(
-		accounts.map((a) => ({ value: a.id, label: `${a.name} · ${a.currency}` }))
+	const locale = $derived(page.data.locale ?? getLocale());
+	/** Below zero after this movement: warn, but let it through (it happened at the bank). */
+	const overdraft = $derived(
+		overdraftAfter(
+			account,
+			kind,
+			account ? parseAmount(amountText, account.currency, locale) : null
+		)
 	);
+
+	/** Each account with its balance, and its currency only when the user has more than one. */
+	const accountItems = $derived.by(() => {
+		const mixed = new Set(accounts.map((a) => a.currency)).size > 1;
+		return accounts.map((a) => ({
+			value: a.id,
+			label: mixed ? `${a.name} · ${a.currency}` : a.name,
+			detail: formatMoney(a.balanceMinor, a.currency, locale),
+			negative: a.balanceMinor < 0
+		}));
+	});
 </script>
 
 <form
@@ -136,12 +157,25 @@
 				autocomplete="off"
 				required
 				value={initial?.amount ?? ''}
+				oninput={(event) => (amountText = event.currentTarget.value)}
 				placeholder="0"
 				class="w-full border-0 bg-transparent p-0 font-display text-headline-xl text-on-surface placeholder:text-on-surface-variant/40 focus:ring-0"
 			/>
 			<span class="text-title-sm text-on-surface-variant">{account?.currency}</span>
 		</span>
 	</label>
+	{#if overdraft !== null && account}
+		<p
+			role="status"
+			class="-mt-2 flex items-start gap-2 rounded-2xl bg-error-container px-4 py-3 text-body-md text-on-error-container"
+		>
+			<IconWarning class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+			{m.tx_overdraft_warning({
+				account: account.name,
+				amount: formatMoney(overdraft, account.currency, locale)
+			})}
+		</p>
+	{/if}
 
 	{#if kind === 'transfer'}
 		<div class="grid gap-4 sm:grid-cols-2">
@@ -237,7 +271,7 @@
 			aria-busy={busy}
 			class="inline-flex items-center justify-center gap-2 rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
 		>
-			{#if busy}<Spinner />{/if}{m.tx_save()}
+			{#if busy}<Spinner />{/if}{overdraft !== null ? m.tx_save_anyway() : m.tx_save()}
 		</button>
 	</div>
 </form>

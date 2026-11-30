@@ -1,4 +1,4 @@
-import type { Account, Category, Transaction } from '@savesphere/contracts';
+import { isDebtKind, type Account, type Category, type Transaction } from '@savesphere/contracts';
 import type { Component } from 'svelte';
 import type { SVGAttributes } from 'svelte/elements';
 import IconAdjust from '~icons/material-symbols/tune';
@@ -71,4 +71,19 @@ export function describeTransaction(
 		tone: tx.kind === 'income' ? 'income' : 'expense',
 		icon: categoryIcon(category?.icon ?? null)
 	};
+}
+
+/**
+ * The balance an expense or transfer would leave in the account it comes out of, when that's
+ * below zero: the form warns but still saves, since the movement already happened at the bank.
+ * Null when it's fine, for income, and for cards and loans (their balance is already a debt).
+ */
+export function overdraftAfter(
+	account: Pick<Account, 'kind' | 'balanceMinor'> | undefined,
+	kind: 'expense' | 'income' | 'transfer',
+	amountMinor: number | null
+): number | null {
+	if (!account || kind === 'income' || !amountMinor || isDebtKind(account.kind)) return null;
+	const after = account.balanceMinor - amountMinor;
+	return after < 0 ? after : null;
 }

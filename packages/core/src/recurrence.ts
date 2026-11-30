@@ -4,6 +4,8 @@
  *
  * - `FREQ=WEEKLY;INTERVAL=n;BYDAY=MO`: every n weeks on a weekday
  * - `FREQ=MONTHLY;INTERVAL=n;BYMONTHDAY=d`: every n months on day d
+ * - `FREQ=MONTHLY;INTERVAL=n;BYDAY=-1FR`: every n months on a weekday by position (1st–4th,
+ *   or -1 for the last), e.g. a salary paid on the last Friday
  * - `FREQ=YEARLY;INTERVAL=n;BYMONTH=6,12;BYMONTHDAY=d`: on day d of the listed months
  *
  * Unlike RFC 5545, a day that doesn't exist in a month (31 in April) falls on its last day, as
@@ -16,13 +18,20 @@ export interface Cadence {
 	frequency: Frequency;
 	/** Every n weeks, months or years. */
 	interval: number;
-	/** Day of the month (monthly, yearly), 1–31. */
+	/** Day of the month (yearly, and monthly on a fixed day), 1–31. */
 	dayOfMonth?: number;
 	/** Months of the year (yearly), 1–12. */
 	months?: number[];
-	/** Day of the week (weekly): 0 = Sunday … 6 = Saturday. */
+	/**
+	 * Day of the week (weekly, and monthly by position): 0 = Sunday … 6 = Saturday.
+	 */
 	weekday?: number;
+	/** Which `weekday` of the month (monthly by position): 1–4, or -1 for the last one. */
+	weekOfMonth?: WeekOfMonth;
 }
+
+export type WeekOfMonth = 1 | 2 | 3 | 4 | -1;
+const WEEKS_OF_MONTH: readonly number[] = [1, 2, 3, 4, -1];
 
 export interface Schedule {
 	cadence: Cadence;
@@ -57,6 +66,28 @@ function dayInMonth(year: number, month: number, day: number): string {
 	return iso(new Date(Date.UTC(y, m - 1, Math.min(day, daysInMonth(y, m)))));
 }
 
+/** The `week`-th `weekday` of a month (-1: the last). `month` is 1–12 and may overflow. */
+function weekdayInMonth(year: number, month: number, weekday: number, week: number): string {
+	const first = new Date(Date.UTC(year, month - 1, 1));
+	const y = first.getUTCFullYear();
+	const m = first.getUTCMonth() + 1;
+	if (week === -1) {
+		const last = new Date(Date.UTC(y, m - 1, daysInMonth(y, m)));
+		return iso(
+			new Date(Date.UTC(y, m - 1, last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7)))
+		);
+	}
+	const offset = (weekday - first.getUTCDay() + 7) % 7;
+	return iso(new Date(Date.UTC(y, m - 1, 1 + offset + (week - 1) * 7)));
+}
+
+const validWeekday = (weekday: number | undefined): weekday is number =>
+	weekday !== undefined && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6;
+
+/** A monthly cadence by weekday position ("last Friday") rather than a day of the month. */
+const byPosition = (cadence: Cadence) =>
+	cadence.frequency === 'monthly' && cadence.weekOfMonth !== undefined;
+
 /** Throws unless the cadence is complete and in range. */
 export function assertCadence(cadence: Cadence): void {
 	const { frequency, interval, dayOfMonth, months, weekday } = cadence;
@@ -64,8 +95,16 @@ export function assertCadence(cadence: Cadence): void {
 		throw new RecurrenceError('The interval must be between 1 and 99');
 	}
 	if (frequency === 'weekly') {
-		if (weekday === undefined || !Number.isInteger(weekday) || weekday < 0 || weekday > 6) {
+		if (!validWeekday(weekday)) {
 			throw new RecurrenceError('A weekly cadence needs a weekday (0–6)');
+		}
+		return;
+	}
+	if (byPosition(cadence)) {
+		if (!WEEKS_OF_MONTH.includes(cadence.weekOfMonth!) || !validWeekday(weekday)) {
+			throw new RecurrenceError(
+				'A monthly cadence by weekday needs a weekday (0–6) and its week (1–4, or -1 for the last)'
+			);
 		}
 		return;
 	}
@@ -88,6 +127,10 @@ export function toRrule(cadence: Cadence): string {
 	assertCadence(cadence);
 	const parts = [`FREQ=${cadence.frequency.toUpperCase()}`, `INTERVAL=${cadence.interval}`];
 	if (cadence.frequency === 'weekly') parts.push(`BYDAY=${WEEKDAYS[cadence.weekday!]}`);
+	if (byPosition(cadence)) {
+		parts.push(`BYDAY=${cadence.weekOfMonth}${WEEKDAYS[cadence.weekday!]}`);
+		return parts.join(';');
+	}
 	if (cadence.frequency === 'yearly') {
 		parts.push(`BYMONTH=${[...new Set(cadence.months)].sort((a, b) => a - b).join(',')}`);
 	}
@@ -107,8 +150,13 @@ export function fromRrule(rrule: string): Cadence {
 		throw new RecurrenceError(`Unsupported rule: ${rrule}`);
 	}
 	const cadence: Cadence = { frequency, interval: Number(fields.get('INTERVAL') ?? 1) };
-	if (frequency === 'weekly') cadence.weekday = WEEKDAYS.indexOf(fields.get('BYDAY') ?? '');
-	else cadence.dayOfMonth = Number(fields.get('BYMONTHDAY'));
+	const byDay = fields.get('BYDAY') ?? '';
+	const position = /^(-1|[1-4])([A-Z]{2})$/.exec(byDay);
+	if (frequency === 'weekly') cadence.weekday = WEEKDAYS.indexOf(byDay);
+	else if (frequency === 'monthly' && position) {
+		cadence.weekOfMonth = Number(position[1]) as WeekOfMonth;
+		cadence.weekday = WEEKDAYS.indexOf(position[2]!);
+	} else cadence.dayOfMonth = Number(fields.get('BYMONTHDAY'));
 	if (frequency === 'yearly') cadence.months = (fields.get('BYMONTH') ?? '').split(',').map(Number);
 	assertCadence(cadence);
 	return cadence;
@@ -157,7 +205,10 @@ export function occurrences(schedule: Schedule, from: string, to: string, limit 
 			(lowerDate.getUTCFullYear() - startYear) * 12 + lowerDate.getUTCMonth() + 1 - startMonth;
 		const firstStep = Math.max(0, Math.floor(elapsed / cadence.interval) - 1);
 		for (let k = firstStep; ; k++) {
-			const date = dayInMonth(startYear, startMonth + k * cadence.interval, cadence.dayOfMonth!);
+			const month = startMonth + k * cadence.interval;
+			const date = byPosition(cadence)
+				? weekdayInMonth(startYear, month, cadence.weekday!, cadence.weekOfMonth!)
+				: dayInMonth(startYear, month, cadence.dayOfMonth!);
 			if (date >= upper || result.length >= limit) break;
 			push(date);
 		}

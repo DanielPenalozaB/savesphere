@@ -15,13 +15,31 @@ function weekdayName(weekday: number, locale: string): string {
 	);
 }
 
-/** "Monthly · day 5", "Every 3 months · day 10", "June and December · day 20", "Weekly · Friday". */
+/** "first", "second"… "last": the position of a weekday in the month. */
+export function weekOfMonthName(week: 1 | 2 | 3 | 4 | -1): string {
+	return {
+		1: m.recurring_week_1,
+		2: m.recurring_week_2,
+		3: m.recurring_week_3,
+		4: m.recurring_week_4,
+		[-1]: m.recurring_week_last
+	}[week]();
+}
+
+/** "Monthly · day 5", "Monthly · last Friday", "Every 3 months · day 10", "June and December · day 20", "Weekly · Friday". */
 export function cadenceLabel(cadence: CadenceInput, locale: string): string {
 	if (cadence.frequency === 'weekly') {
 		const day = weekdayName(cadence.weekday, locale);
 		return cadence.interval === 1
 			? m.recurring_cadence_weekly({ day })
 			: m.recurring_cadence_every_weeks({ count: cadence.interval, day });
+	}
+	if (cadence.frequency === 'monthly' && 'weekOfMonth' in cadence) {
+		const position = weekOfMonthName(cadence.weekOfMonth);
+		const day = weekdayName(cadence.weekday, locale);
+		return cadence.interval === 1
+			? m.recurring_cadence_monthly_position({ position, day })
+			: m.recurring_cadence_every_months_position({ count: cadence.interval, position, day });
 	}
 	if (cadence.frequency === 'monthly') {
 		return cadence.interval === 1

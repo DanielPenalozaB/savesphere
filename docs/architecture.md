@@ -128,7 +128,8 @@ transfer (linked from the allocation), while money added without one stays an ea
 can be renamed, change type before they have movements, and be brought in line with the bank
 with a balance adjustment. Recurring items (fixed income and expenses, and subscriptions as a
 flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
-weekly, monthly, or specific months a year; missing days fall on the month's last day). The
+weekly, monthly on a day or on a weekday by position such as the last Friday, or specific months
+a year; missing days fall on the month's last day). The
 Subscriptions page shows their monthly and yearly cost, the share of recurring income they take,
 the next 15 days and the cost per paying account. Each date an item falls on is due until it's
 recorded as a movement or skipped (`recurring_occurrences`, one row per item and date, so nothing

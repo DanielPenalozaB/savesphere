@@ -23,7 +23,15 @@ describe('rrule round trip', () => {
 				{ frequency: 'yearly', interval: 1, months: [12, 6, 6], dayOfMonth: 20 },
 				'FREQ=YEARLY;INTERVAL=1;BYMONTH=6,12;BYMONTHDAY=20'
 			],
-			[{ frequency: 'weekly', interval: 2, weekday: 1 }, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO']
+			[{ frequency: 'weekly', interval: 2, weekday: 1 }, 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO'],
+			[
+				{ frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: -1 },
+				'FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR'
+			],
+			[
+				{ frequency: 'monthly', interval: 3, weekday: 1, weekOfMonth: 2 },
+				'FREQ=MONTHLY;INTERVAL=3;BYDAY=2MO'
+			]
 		];
 		for (const [cadence, rrule] of cases) {
 			expect(toRrule(cadence)).toBe(rrule);
@@ -46,10 +54,48 @@ describe('rrule round trip', () => {
 			RecurrenceError
 		);
 		expect(() => fromRrule('FREQ=DAILY')).toThrow(RecurrenceError);
+		expect(() =>
+			toRrule({ frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: 5 as -1 })
+		).toThrow(RecurrenceError);
+		expect(() => toRrule({ frequency: 'monthly', interval: 1, weekOfMonth: -1 })).toThrow(
+			RecurrenceError
+		);
+		expect(() => fromRrule('FREQ=MONTHLY;INTERVAL=1;BYDAY=5FR')).toThrow(RecurrenceError);
 	});
 });
 
 describe('occurrences', () => {
+	it('lists a weekday by its position in the month', () => {
+		const payday = {
+			cadence: { frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: -1 } as Cadence,
+			startsOn: '2026-11-01'
+		};
+		expect(occurrences(payday, '2026-11-01', '2027-04-01')).toEqual([
+			'2026-11-27',
+			'2026-12-25',
+			'2027-01-29',
+			'2027-02-26',
+			'2027-03-26'
+		]);
+		const firstMonday = {
+			cadence: { frequency: 'monthly', interval: 2, weekday: 1, weekOfMonth: 1 } as Cadence,
+			startsOn: '2026-12-10'
+		};
+		// The first Monday of December is before startsOn; then every two months.
+		expect(occurrences(firstMonday, '2026-12-01', '2027-05-01')).toEqual([
+			'2027-02-01',
+			'2027-04-05'
+		]);
+		expect(
+			monthlyEquivalentMinor(1_000, {
+				frequency: 'monthly',
+				interval: 2,
+				weekday: 1,
+				weekOfMonth: 1
+			})
+		).toBe(500);
+	});
+
 	it('lists monthly dates in range, clamping to short months', () => {
 		const rent = { cadence: monthly(31), startsOn: '2026-01-31' };
 		expect(occurrences(rent, '2026-01-01', '2026-05-01')).toEqual([

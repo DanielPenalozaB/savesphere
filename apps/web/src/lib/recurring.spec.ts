@@ -35,6 +35,12 @@ describe('cadenceLabel', () => {
 		expect(cadenceLabel({ frequency: 'weekly', interval: 2, weekday: 5 }, 'en-US')).toBe(
 			'Every 2 weeks · Friday'
 		);
+		expect(
+			cadenceLabel({ frequency: 'monthly', interval: 1, weekday: 5, weekOfMonth: -1 }, 'en-US')
+		).toBe('Monthly · last Friday');
+		expect(
+			cadenceLabel({ frequency: 'monthly', interval: 2, weekday: 1, weekOfMonth: 1 }, 'en-US')
+		).toBe('Every 2 months · first Monday');
 	});
 });
 
