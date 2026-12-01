@@ -1,19 +1,19 @@
 <script lang="ts">
-	import IconAdd from '~icons/material-symbols/add';
 	import IconCheck from '~icons/material-symbols/check-circle-outline';
-	import IconClose from '~icons/material-symbols/close';
+	import IconAdd from '~icons/material-symbols/add';
+	import IconCopy from '~icons/material-symbols/content-copy-outline';
+	import IconEdit from '~icons/material-symbols/edit-outline';
 	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
 	import IconWarning from '~icons/material-symbols/warning-outline';
 	import { enhance } from '$app/forms';
-	import { resolve } from '$app/paths';
-	import { amountInput } from '#lib/amount-input.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
-	import { formatMoney, parseAmount } from '#lib/money.ts';
+	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { plural } from '#lib/plural.ts';
-	import type { PayslipFormLine } from '#lib/server/payslip-form.ts';
+	import PayslipLines from '#lib/components/payroll/payslip-lines.svelte';
+	import type { PayslipFormValues } from '#lib/server/payslip-form.ts';
 	import { toast } from '#lib/toast.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -36,30 +36,24 @@
 		})
 	);
 
+	/**
+	 * 'view' a saved payslip; 'empty' when there's none yet (start blank or from a copy); 'edit'.
+	 */
 	// svelte-ignore state_referenced_locally
-	let editing = $state(data.payslip === null || form?.values !== undefined);
+	let mode = $state<'view' | 'empty' | 'edit'>(
+		form?.values ? 'edit' : data.payslip ? 'view' : 'empty'
+	);
 	let busy = $state(false);
+	let net = $state(0);
+	/** Whether the editor starts from the copy (it reads its values when it opens). */
+	let copied = $state(false);
+	const startValues = $derived<PayslipFormValues>(
+		form?.values ?? (copied && data.copy ? data.copy : data.values)
+	);
 
-	/** The rows being edited, with a key each so they can be added and removed. */
-	let nextKey = 0;
-	const keyed = (line: PayslipFormLine) => ({ ...line, key: nextKey++ });
-	// svelte-ignore state_referenced_locally
-	const start = form?.values ?? data.values;
-	let employer = $state(start.employer);
-	let period = $state(start.period);
-	let rows = $state(start.lines.map(keyed));
-	const earnings = $derived(rows.filter((row) => row.kind === 'earning'));
-	const deductions = $derived(rows.filter((row) => row.kind === 'deduction'));
-
-	const parsed = (row: PayslipFormLine) => parseAmount(row.amount, currency, data.locale) ?? 0;
-	const sum = (list: PayslipFormLine[]) => list.reduce((total, row) => total + parsed(row), 0);
-	const draftNet = $derived(sum(earnings) - sum(deductions));
-
-	function add(kind: PayslipFormLine['kind']) {
-		rows.push(keyed({ kind, label: '', amount: '' }));
-	}
-	function remove(key: number) {
-		rows = rows.filter((row) => row.key !== key);
+	function start(fromCopy: boolean) {
+		copied = fromCopy && data.copy !== null;
+		mode = 'edit';
 	}
 
 	const errors = {
@@ -67,8 +61,6 @@
 		period: m.payslip_error_period,
 		generic: m.payslip_error_generic
 	};
-	const inputClass =
-		'w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container';
 	const deductionConcepts = $derived(
 		(data.year.totals.find((t) => t.currency === currency)?.concepts ?? [])
 			.filter((c) => c.kind === 'deduction')
@@ -130,7 +122,7 @@
 					</p>
 				</div>
 			</div>
-			{#if data.payslip && !editing}
+			{#if data.payslip && mode === 'view'}
 				<div class="flex gap-1">
 					<form
 						method="POST"
@@ -139,7 +131,7 @@
 							async ({ result, update }) => {
 								if (result.type === 'success') {
 									toast(m.payslip_deleted());
-									editing = true;
+									mode = 'empty';
 								}
 								await update();
 							}}
@@ -153,16 +145,16 @@
 					</form>
 					<button
 						type="button"
-						class="rounded-xl bg-primary-container px-4 py-1.5 text-label-lg text-on-primary hover:brightness-105"
-						onclick={() => (editing = true)}
+						class="inline-flex items-center gap-1.5 rounded-xl bg-primary-container px-4 py-2 text-label-lg text-on-primary shadow-md shadow-primary-container/25 hover:brightness-105"
+						onclick={() => (mode = 'edit')}
 					>
-						{m.payslip_edit()}
+						<IconEdit class="size-5" aria-hidden="true" />{m.payslip_edit()}
 					</button>
 				</div>
 			{/if}
 		</header>
 
-		{#if data.payslip && !editing}
+		{#if data.payslip && mode === 'view'}
 			{@const p = data.payslip}
 			<div class="grid gap-6 sm:grid-cols-2">
 				{#each [['earning', m.payslip_earnings, p.earningsMinor, m.payslip_total_earnings], ['deduction', m.payslip_deductions, p.deductionsMinor, m.payslip_total_deductions]] as const as [kind, title, total, totalLabel] (kind)}
@@ -194,6 +186,28 @@
 				<span class="font-display text-headline-md tabular-nums">{money(p.netMinor)}</span>
 			</p>
 			<div class="mt-3">{@render check(p.netMinor)}</div>
+		{:else if mode === 'empty'}
+			<p class="text-body-md text-on-surface-variant">{m.payslip_empty()}</p>
+			<div class="mt-4 flex flex-wrap gap-2">
+				<button
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-2xl bg-primary-container px-5 py-2.5 text-label-lg text-on-primary shadow-md shadow-primary-container/25 hover:brightness-105"
+					onclick={() => start(false)}
+				>
+					<IconAdd class="size-5" aria-hidden="true" />{m.payslip_add()}
+				</button>
+				{#if data.copiedFrom}
+					<button
+						type="button"
+						class="inline-flex items-center gap-1.5 rounded-2xl bg-surface-container-low px-5 py-2.5 text-label-lg text-on-surface hover:bg-surface-container"
+						onclick={() => start(true)}
+					>
+						<IconCopy class="size-5" aria-hidden="true" />{m.payslip_copy({
+							period: monthOf(data.copiedFrom)
+						})}
+					</button>
+				{/if}
+			</div>
 		{:else}
 			<form
 				method="POST"
@@ -204,7 +218,7 @@
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
 							toast(m.payslip_saved());
-							editing = false;
+							mode = 'view';
 						}
 						await update({ reset: false });
 						busy = false;
@@ -212,98 +226,23 @@
 				}}
 			>
 				{#if form?.error}<FormError message={errors[form.error]()} />{/if}
-				{#if !data.payslip && data.copiedFrom}
+				{#if copied && data.copiedFrom}
 					<p
 						class="rounded-2xl bg-primary-fixed px-4 py-3 text-body-md text-on-primary-fixed-variant"
 					>
 						{m.payslip_copied({ period: monthOf(data.copiedFrom) })}
 					</p>
-				{:else if !data.payslip}
-					<p class="text-body-md text-on-surface-variant">{m.payslip_empty()}</p>
 				{/if}
-				<div class="grid gap-4 sm:grid-cols-2">
-					<label class="block space-y-1">
-						<span class="text-label-lg">{m.payslip_employer()}</span>
-						<input name="employer" maxlength="80" bind:value={employer} class={inputClass} />
-					</label>
-					<label class="block space-y-1">
-						<span class="text-label-lg">{m.payslip_period()}</span>
-						<input name="period" type="month" required bind:value={period} class={inputClass} />
-					</label>
-				</div>
-
-				{#each [['earning', m.payslip_earnings, earnings, m.payslip_add_earning, m.payslip_total_earnings], ['deduction', m.payslip_deductions, deductions, m.payslip_add_deduction, m.payslip_total_deductions]] as const as [kind, title, list, addLabel, totalLabel] (kind)}
-					<fieldset class="space-y-2">
-						<legend class="mb-1 text-label-md tracking-wider text-on-surface-variant uppercase">
-							{title()}
-						</legend>
-						{#each list as row (row.key)}
-							<div class="flex items-center gap-2">
-								<input
-									name="{kind}_label"
-									bind:value={row.label}
-									maxlength="80"
-									aria-label={m.payslip_concept()}
-									placeholder={m.payslip_label_placeholder()}
-									class={[inputClass, 'min-w-0 flex-1']}
-								/>
-								<input
-									name="{kind}_amount"
-									bind:value={row.amount}
-									use:amountInput={{ locale: data.locale, currency }}
-									inputmode="decimal"
-									autocomplete="off"
-									aria-label={m.payslip_amount()}
-									class={[inputClass, 'w-36 shrink-0 text-end tabular-nums sm:w-44']}
-								/>
-								<button
-									type="button"
-									class="flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low"
-									aria-label={m.payslip_remove_line({ label: row.label || title() })}
-									onclick={() => remove(row.key)}
-								>
-									<IconClose class="size-5" aria-hidden="true" />
-								</button>
-							</div>
-						{/each}
-						<div class="flex items-center justify-between gap-3">
-							<button
-								type="button"
-								class="inline-flex items-center gap-1 rounded-xl px-2 py-1 text-label-lg text-primary hover:bg-primary-fixed"
-								onclick={() => add(kind)}
-							>
-								<IconAdd class="size-5" aria-hidden="true" />{addLabel()}
-							</button>
-							<span class="text-label-lg tabular-nums">
-								{totalLabel()}: {money(sum(list))}
-							</span>
-						</div>
-					</fieldset>
-				{/each}
-
-				<p class="flex items-baseline justify-between gap-3">
-					<span class="text-title-md">{m.payslip_net()}</span>
-					<span class="font-display text-headline-md tabular-nums">{money(draftNet)}</span>
-				</p>
-				{@render check(draftNet)}
-
+				<PayslipLines bind:net values={startValues} {currency} locale={data.locale} />
+				{@render check(net)}
 				<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-					{#if data.payslip}
-						<button
-							type="button"
-							class="rounded-2xl px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
-							onclick={() => (editing = false)}
-						>
-							{m.payslip_cancel()}
-						</button>
-					{:else}
-						<a
-							href={resolve('activity')}
-							class="rounded-2xl px-6 py-3 text-center text-label-lg text-on-surface-variant hover:bg-surface-container-low"
-						>
-							{m.payslip_cancel()}
-						</a>
-					{/if}
+					<button
+						type="button"
+						class="rounded-2xl px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
+						onclick={() => (mode = data.payslip ? 'view' : 'empty')}
+					>
+						{m.payslip_cancel()}
+					</button>
 					<button
 						type="submit"
 						disabled={busy}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Transaction } from '@savesphere/contracts';
 import {
+	readTransactionForm,
 	toFormValues,
 	toTransactionInput,
 	type TransactionFormValues
@@ -110,6 +111,7 @@ describe('editing', () => {
 		note: null,
 		source: 'app',
 		hasPayslip: false,
+		hasItems: false,
 		entries: [{ accountId: 'cop-1', amountMinor: -2_850_000 }],
 		createdAt: '2026-10-23T18:30:00.000Z',
 		...overrides
@@ -147,5 +149,42 @@ describe('editing', () => {
 		});
 		const moved = toTransactionInput(values({ date: '2026-10-20' }), { ...ctx, original });
 		expect(moved).toMatchObject({ input: { occurredAt: '2026-10-20T17:00:00.000Z' } });
+	});
+});
+
+describe('readTransactionForm with a payslip', () => {
+	const form = (entries: [string, string][]) => {
+		const data = new FormData();
+		for (const [key, value] of entries) data.append(key, value);
+		return data;
+	};
+
+	it('reads the payslip of an income when it was asked for', () => {
+		const values = readTransactionForm(
+			form([
+				['kind', 'income'],
+				['withPayslip', 'on'],
+				['period', '2026-11'],
+				['earning_label', 'Sueldo básico'],
+				['earning_amount', '9.119.000']
+			])
+		);
+		expect(values.payslip).toEqual({
+			employer: '',
+			period: '2026-11',
+			lines: [{ kind: 'earning', label: 'Sueldo básico', amount: '9.119.000' }]
+		});
+	});
+
+	it('ignores it for other kinds, or when the box is off', () => {
+		expect(
+			readTransactionForm(
+				form([
+					['kind', 'expense'],
+					['withPayslip', 'on']
+				])
+			).payslip
+		).toBeNull();
+		expect(readTransactionForm(form([['kind', 'income']])).payslip).toBeNull();
 	});
 });

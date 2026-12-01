@@ -1,6 +1,7 @@
 import type {
 	Budget,
 	BudgetBucket,
+	BudgetTransfer,
 	BudgetSpending,
 	Category,
 	CategorySystemKey,
@@ -8,6 +9,7 @@ import type {
 } from '@savesphere/contracts';
 import {
 	dailyAllowanceMinor,
+	effectiveLimits,
 	envelopeState,
 	isOnPace,
 	permille,
@@ -42,7 +44,10 @@ export function suggestedBucket(category: Pick<Category, 'systemKey'>): BudgetBu
 export interface EnvelopeView {
 	categoryId: string;
 	bucket: BudgetBucket;
+	/** This month's limit, after moves between envelopes. */
 	limitMinor: number;
+	/** What this month's moves added (+) or took (−) from the budget's limit. */
+	movedMinor: number;
 	spentMinor: number;
 	remainingMinor: number;
 	/** Spent share of the limit in tenths of a percent (may exceed 1000). */
@@ -56,12 +61,14 @@ export interface EnvelopeView {
 export function envelopeViews(
 	budget: Budget,
 	spending: BudgetSpending,
-	progress: PeriodProgress
+	progress: PeriodProgress,
+	transfers: readonly BudgetTransfer[] = []
 ): EnvelopeView[] {
 	const spent = new Map(spending.envelopes.map((e) => [e.categoryId, e.spentMinor]));
+	const limits = effectiveLimits(budget.limits, transfers);
 	return budget.limits.map((limit) => {
 		const envelope = {
-			limitMinor: limit.limitMinor,
+			limitMinor: limits.get(limit.categoryId) ?? limit.limitMinor,
 			spentMinor: spent.get(limit.categoryId) ?? 0,
 			alertThresholdPct: limit.alertThresholdPct
 		};
@@ -69,6 +76,7 @@ export function envelopeViews(
 			categoryId: limit.categoryId,
 			bucket: limit.bucket,
 			limitMinor: envelope.limitMinor,
+			movedMinor: envelope.limitMinor - limit.limitMinor,
 			spentMinor: envelope.spentMinor,
 			remainingMinor: remainingMinor(envelope),
 			usedPermille: permille(envelope.spentMinor, envelope.limitMinor),

@@ -118,7 +118,9 @@ Done: auth, settings, capabilities, accounts, categories, transactions (+ monthl
 (list with progress, create, edit, status changes, adding/withdrawing money as earmarks), budgets (monthly envelopes per expense category, grouped into
 50/30/20 buckets, with spending per envelope), AI credentials and parsing. UI: Panel, Movimientos,
 "Record movement", first-account setup, sidebar vaults (active goals), new-vault form, and the
-budgets page with its create/edit form, the savings goals page (goal cards, a detail page to
+budgets page with its create/edit form (and moves between envelopes for a month:
+`budget_transfers`, each envelope's month limit = base + in − out, never below zero, with an
+undoable history), the savings goals page (goal cards, a detail page to
 move money, edit and change status, and a balance sheet of assets vs debts), and account terms: an
 account detail page for each product's conditions (E.A. rate stored in ppm, credit limit, billing
 days, minimum payment or installment, loan principal and term, 4x1000 exemption) and its monthly
@@ -131,7 +133,12 @@ funds a goal keeps its accounts and the goal follows its amount). An income can 
 ("desprendible": `payslips` + `payslip_lines`, earnings and deductions, `/transactions/:id/payslip`)
 that explains it: its net is checked against what arrived, and `/payslips/year` adds up each
 concept (health, pension, withholding tax) per year. Editing the movement into something else
-removes it. Recurring items (fixed income and expenses, and subscriptions as a
+removes it. An income can be recorded with its payslip in one go (its amount is the net), and a
+new one is offered as a copy of the latest payslip only from an income in the same category
+(`/payslips/latest?categoryId=`). Likewise an expense can carry its detail (`transaction_items`,
+`/transactions/:id/items`: what was bought, an optional quantity and each line's total), checked
+against the movement's total and recordable together with it; it never changes the movement or
+its category. Recurring items (fixed income and expenses, and subscriptions as a
 flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
 weekly, monthly on a day or on a weekday by position such as the last Friday, or specific months
 a year; missing days fall on the month's last day). The
@@ -161,6 +168,6 @@ payments on paydays (up to 6). Card purchases leave on the card's payment day ea
 paydays after them) and, in several payments, pay its E.A. rate from the account terms as fixed
 installments (editable: 0 for an interest-free promotion; one payment never pays interest); with
 a category, the page also shows the effect on this month's budget envelope.
-Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
+Next: budget follow-ups (the AI surplus card),
 goals follow-ups (net-worth history chart, AI forecast card), insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.

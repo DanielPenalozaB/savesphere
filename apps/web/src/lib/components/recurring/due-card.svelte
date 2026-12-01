@@ -3,6 +3,8 @@
 	import IconAuto from '~icons/material-symbols/autorenew';
 	import IconPending from '~icons/material-symbols/pending-actions';
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
 	import { categoryIcon } from '#lib/categories.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import { formatMoney } from '#lib/money.ts';
@@ -329,6 +331,17 @@
 							>
 								{money(record)}
 							</span>
+							{#if record.kind === 'income'}
+								<!-- A salary recorded on its own: add its payslip from here. -->
+								<a
+									href={resolve('/(app)/activity/[id]/payslip', { id: record.transactionId })}
+									class="flex size-8 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary-fixed"
+									aria-label={m.due_payslip({ description: record.description })}
+									title={m.payslip_title()}
+								>
+									<IconReceipt class="size-5" aria-hidden="true" />
+								</a>
+							{/if}
 						</li>
 					{/each}
 				</ul>

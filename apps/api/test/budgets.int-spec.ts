@@ -241,4 +241,69 @@ describe('budgets', () => {
 			})
 			.expect(422);
 	});
+
+	it('moves money between envelopes for a month, never more than the source has', async () => {
+		const { agent } = await signUp(t.app);
+		const category = await categoriesByName(agent);
+		const dining = category('Dining Out').id;
+		const entertainment = category('Entertainment').id;
+		const housing = category('Housing').id;
+		const budget = (
+			await agent
+				.post('/api/budgets')
+				.send({
+					name: 'Mensual',
+					currency: 'COP',
+					limits: [
+						{ categoryId: dining, limitMinor: 30_000_000, bucket: 'wants' },
+						{ categoryId: entertainment, limitMinor: 20_000_000, bucket: 'wants' }
+					]
+				})
+				.expect(201)
+		).body.data;
+		const move = (body: Record<string, unknown>) =>
+			agent
+				.post(`/api/budgets/${budget.id}/transfers`)
+				.send({ fromCategoryId: entertainment, toCategoryId: dining, month: '2026-11', ...body });
+
+		const first = await move({ amountMinor: 5_000_000, note: 'Cena de cumpleaños' }).expect(201);
+		expect(first.body.data).toMatchObject({
+			fromCategoryId: entertainment,
+			toCategoryId: dining,
+			amountMinor: 5_000_000,
+			month: '2026-11',
+			note: 'Cena de cumpleaños'
+		});
+		// Entertainment has 15.000.000 left this month: more is refused; another month starts over.
+		await move({ amountMinor: 15_000_001 }).expect(422);
+		await move({ amountMinor: 15_000_000 }).expect(201);
+		await move({ amountMinor: 20_000_000, month: '2026-12' }).expect(201);
+		// Only envelopes of this budget, two different ones.
+		await move({ amountMinor: 1, toCategoryId: housing }).expect(422);
+		await move({ amountMinor: 1, toCategoryId: entertainment }).expect(422);
+
+		const november = await agent
+			.get(`/api/budgets/${budget.id}/transfers?month=2026-11`)
+			.expect(200);
+		expect(november.body.data.map((t: { amountMinor: number }) => t.amountMinor)).toEqual([
+			15_000_000, 5_000_000
+		]);
+
+		// Undo the first: the money goes back.
+		await agent.delete(`/api/budgets/${budget.id}/transfers/${first.body.data.id}`).expect(200);
+		await agent.delete(`/api/budgets/${budget.id}/transfers/${first.body.data.id}`).expect(404);
+		await move({ amountMinor: 5_000_000 }).expect(201);
+
+		const other = await signUp(t.app);
+		await other.agent.get(`/api/budgets/${budget.id}/transfers?month=2026-11`).expect(404);
+		await other.agent
+			.post(`/api/budgets/${budget.id}/transfers`)
+			.send({
+				fromCategoryId: entertainment,
+				toCategoryId: dining,
+				amountMinor: 1,
+				month: '2026-11'
+			})
+			.expect(404);
+	});
 });

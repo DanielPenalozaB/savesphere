@@ -3,8 +3,8 @@ import { error, fail } from '@sveltejs/kit';
 import { ApiError } from '#lib/api/client.ts';
 import { zonedDate } from '#lib/dates.ts';
 import { formatLocale } from '#lib/locale.ts';
-import { formatMoney } from '#lib/money.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { blankPayslip, payslipToValues } from '#lib/payroll.ts';
 import { serverApi } from '#lib/server/api.ts';
 import {
 	readPayslipForm,
@@ -27,43 +27,25 @@ async function income(event: Event): Promise<Transaction> {
 	}
 }
 
-/** A payslip as form values (amounts as the user types them). */
-function toValues(payslip: Payslip, locale: string, period = payslip.period): PayslipFormValues {
-	return {
-		employer: payslip.employer ?? '',
-		period,
-		lines: payslip.lines.map((line) => ({
-			kind: line.kind,
-			label: line.label,
-			amount: formatMoney(line.amountMinor, payslip.currency, locale, { plain: true })
-		}))
-	};
-}
-
 export const load: PageServerLoad = async (event) => {
 	const { settings, locale } = await event.parent();
 	const api = serverApi(event);
 	const tx = await income(event);
 	const payslip = await api.get<Payslip | null>(`/transactions/${tx.id}/payslip`);
 	const month = zonedDate(new Date(tx.occurredAt), settings.timezone).slice(0, 7);
-	// A new one starts as a copy of the latest, for this movement's month.
-	const latest = payslip ? null : await api.get<Payslip | null>('/payslips/latest');
+	// A copy is offered only from an income in the same category (salary onto salary).
+	const latest =
+		payslip || !tx.categoryId
+			? null
+			: await api.get<Payslip | null>(`/payslips/latest?categoryId=${tx.categoryId}`);
 	const year = await api.get<PayslipYear>(
 		`/payslips/year?year=${(payslip?.period ?? month).slice(0, 4)}`
 	);
 	const values: PayslipFormValues = payslip
-		? toValues(payslip, locale)
-		: latest
-			? toValues(latest, locale, month)
-			: {
-					employer: '',
-					period: month,
-					lines: [
-						{ kind: 'earning', label: '', amount: '' },
-						{ kind: 'deduction', label: '', amount: '' }
-					]
-				};
-	return { tx, payslip, copiedFrom: latest?.period ?? null, values, year };
+		? payslipToValues(payslip, locale)
+		: blankPayslip(month);
+	const copy = latest ? payslipToValues(latest, locale, month) : null;
+	return { tx, payslip, values, copy, copiedFrom: latest?.period ?? null, year };
 };
 
 export const actions: Actions = {

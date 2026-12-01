@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	effectiveLimits,
 	bucketTotals,
 	dailyAllowanceMinor,
 	disciplineScore,
@@ -115,5 +116,36 @@ describe('disciplineScore', () => {
 
 	it('is 100 with no envelopes', () => {
 		expect(disciplineScore([])).toBe(100);
+	});
+});
+
+describe('effectiveLimits', () => {
+	const limits = [
+		{ categoryId: 'dining', limitMinor: 30_000_000 },
+		{ categoryId: 'tech', limitMinor: 20_000_000 },
+		{ categoryId: 'groceries', limitMinor: 50_000_000 }
+	];
+
+	it('moves limit from one envelope to another, month by month', () => {
+		const result = effectiveLimits(limits, [
+			{ fromCategoryId: 'tech', toCategoryId: 'dining', amountMinor: 5_000_000 },
+			{ fromCategoryId: 'groceries', toCategoryId: 'dining', amountMinor: 2_000_000 },
+			{ fromCategoryId: 'dining', toCategoryId: 'tech', amountMinor: 1_000_000 }
+		]);
+		expect(Object.fromEntries(result)).toEqual({
+			dining: 36_000_000,
+			tech: 16_000_000,
+			groceries: 48_000_000
+		});
+		// The total never changes: money only moves.
+		expect([...result.values()].reduce((a, b) => a + b, 0)).toBe(100_000_000);
+	});
+
+	it('ignores envelopes that are no longer in the budget', () => {
+		const result = effectiveLimits(limits, [
+			{ fromCategoryId: 'gone', toCategoryId: 'dining', amountMinor: 1 }
+		]);
+		expect(result.get('dining')).toBe(30_000_001);
+		expect(result.has('gone')).toBe(false);
 	});
 });

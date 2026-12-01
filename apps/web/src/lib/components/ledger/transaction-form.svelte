@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { amountInput } from '#lib/amount-input.ts';
-	import type { Account, Category } from '@savesphere/contracts';
+	import type { Account, Category, Payslip } from '@savesphere/contracts';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { categoryIcon, categoryLabel, sortCategories } from '#lib/categories.ts';
@@ -18,6 +18,13 @@
 	} from '#lib/server/transaction-form.ts';
 	import Select from '#lib/components/ui/select.svelte';
 	import DatePicker from '#lib/components/ui/date-picker.svelte';
+	import PayslipLines from '#lib/components/payroll/payslip-lines.svelte';
+	import ItemLines from '#lib/components/ledger/item-lines.svelte';
+	import IconList from '~icons/material-symbols/list-alt-outline';
+	import { blankPayslip, payslipToValues } from '#lib/payroll.ts';
+	import type { PayslipFormValues } from '#lib/server/payslip-form.ts';
+	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
+	import IconCopy from '~icons/material-symbols/content-copy-outline';
 
 	interface Props {
 		accounts: Account[];
@@ -64,6 +71,41 @@
 		initial?.toAccountId || firstAccounts.find((a) => a.id !== accountId)?.id || ''
 	);
 	let categoryId = $state(initial?.categoryId ?? '');
+	// svelte-ignore state_referenced_locally
+	let date = $state(initial?.date || today);
+	/** An income recorded with its payslip: the amount is the payslip's net. */
+	let withPayslip = $state(Boolean(initial?.payslip));
+	const payslipMode = $derived(kind === 'income' && withPayslip);
+	let payslipNet = $state(0);
+	/** An expense recorded with its detail: the amount is the sum of what was bought. */
+	let withItems = $state(Boolean(initial?.items));
+	const itemsMode = $derived(kind === 'expense' && withItems);
+	let itemsSum = $state(0);
+	/** The amount comes from the payslip's net or the detail's sum, not typed. */
+	const derivedAmount = $derived(payslipMode ? payslipNet : itemsMode ? itemsSum : null);
+	/** The latest payslip of an income in this category, offered as a copy. */
+	let latestPayslip = $state<Payslip | null>(null);
+	// svelte-ignore state_referenced_locally
+	let payslipStart = $state<PayslipFormValues>(initial?.payslip ?? blankPayslip(today.slice(0, 7)));
+	let payslipVersion = $state(0);
+	$effect(() => {
+		if (!payslipMode || !categoryId) {
+			latestPayslip = null;
+			return;
+		}
+		const category = categoryId;
+		fetch(`/api/payslips/latest?categoryId=${category}`)
+			.then((response) => (response.ok ? response.json() : null))
+			.then((body: { data: Payslip | null } | null) => {
+				if (categoryId === category) latestPayslip = body?.data ?? null;
+			})
+			.catch(() => (latestPayslip = null));
+	});
+	function copyPayslip() {
+		if (!latestPayslip) return;
+		payslipStart = payslipToValues(latestPayslip, locale, date.slice(0, 7));
+		payslipVersion++;
+	}
 	let busy = $state(false);
 	let amountText = $state(initial?.amount ?? '');
 
@@ -89,6 +131,8 @@
 		account: m.tx_error_account,
 		category: m.tx_error_category,
 		same_account: m.tx_error_same_account,
+		payslip: m.tx_error_payslip,
+		items: m.tx_error_items,
 		generic: m.tx_error_generic
 	};
 	const inputClass =
@@ -103,7 +147,7 @@
 		overdraftAfter(
 			account && { kind: account.kind, balanceMinor: balanceOf(account) },
 			kind,
-			account ? parseAmount(amountText, account.currency, locale) : null
+			derivedAmount ?? (account ? parseAmount(amountText, account.currency, locale) : null)
 		)
 	);
 
@@ -164,21 +208,36 @@
 			<span class="font-display text-headline-lg text-primary-container">$</span>
 			<!-- The amount is what people type first; the quick-add dialog focuses it on open. -->
 			<!-- svelte-ignore a11y_autofocus -->
-			<input
-				name="amount"
-				use:amountInput={{ locale: page.data.locale, currency: account?.currency }}
-				autofocus
-				inputmode="decimal"
-				autocomplete="off"
-				required
-				value={initial?.amount ?? ''}
-				oninput={(event) => (amountText = event.currentTarget.value)}
-				placeholder="0"
-				class="w-full border-0 bg-transparent p-0 font-display text-headline-xl text-on-surface placeholder:text-on-surface-variant/40 focus:ring-0"
-			/>
+			{#if derivedAmount !== null}
+				<input
+					name="amount"
+					readonly
+					value={formatMoney(derivedAmount, account?.currency ?? 'COP', locale, { plain: true })}
+					aria-describedby="amount-derived"
+					class="w-full border-0 bg-transparent p-0 font-display text-headline-xl text-on-surface focus:ring-0"
+				/>
+			{:else}
+				<input
+					name="amount"
+					use:amountInput={{ locale: page.data.locale, currency: account?.currency }}
+					autofocus
+					inputmode="decimal"
+					autocomplete="off"
+					required
+					value={initial?.amount ?? ''}
+					oninput={(event) => (amountText = event.currentTarget.value)}
+					placeholder="0"
+					class="w-full border-0 bg-transparent p-0 font-display text-headline-xl text-on-surface placeholder:text-on-surface-variant/40 focus:ring-0"
+				/>
+			{/if}
 			<span class="text-title-sm text-on-surface-variant">{account?.currency}</span>
 		</span>
 	</label>
+	{#if derivedAmount !== null}
+		<span id="amount-derived" class="-mt-3 block px-5 text-body-sm text-on-surface-variant">
+			{payslipMode ? m.tx_amount_from_payslip() : m.tx_amount_from_items()}
+		</span>
+	{/if}
 	{#if overdraft !== null && account}
 		<p
 			role="status"
@@ -246,13 +305,98 @@
 			<span class="text-label-lg">{m.tx_account()}</span>
 			<Select name="accountId" items={accountItems} bind:value={accountId} />
 		</label>
+		{#if kind === 'expense'}
+			<div class="rounded-3xl bg-surface-container-low p-4">
+				<div class="flex items-start gap-3">
+					<input
+						id="with-items"
+						type="checkbox"
+						name="withItems"
+						bind:checked={withItems}
+						aria-describedby="with-items-hint"
+						class="mt-1 size-5 cursor-pointer rounded border-outline text-primary-container focus:ring-primary-container"
+					/>
+					<div>
+						<label for="with-items" class="flex cursor-pointer items-center gap-1.5 text-label-lg">
+							<IconList class="size-5 text-primary" aria-hidden="true" />{m.tx_with_items()}
+						</label>
+						<p id="with-items-hint" class="text-body-sm text-on-surface-variant">
+							{m.tx_with_items_hint()}
+						</p>
+					</div>
+				</div>
+				{#if itemsMode}
+					<div class="mt-3">
+						<ItemLines
+							bind:total={itemsSum}
+							lines={initial?.items ?? []}
+							currency={account?.currency ?? 'COP'}
+							{locale}
+						/>
+					</div>
+				{/if}
+			</div>
+		{/if}
+		{#if kind === 'income'}
+			<div class="rounded-3xl bg-surface-container-low p-4">
+				<div class="flex items-start gap-3">
+					<input
+						id="with-payslip"
+						type="checkbox"
+						name="withPayslip"
+						bind:checked={withPayslip}
+						aria-describedby="with-payslip-hint"
+						class="mt-1 size-5 cursor-pointer rounded border-outline text-primary-container focus:ring-primary-container"
+					/>
+					<div>
+						<label
+							for="with-payslip"
+							class="flex cursor-pointer items-center gap-1.5 text-label-lg"
+						>
+							<IconReceipt class="size-5 text-primary" aria-hidden="true" />{m.tx_with_payslip()}
+						</label>
+						<p id="with-payslip-hint" class="text-body-sm text-on-surface-variant">
+							{m.tx_with_payslip_hint()}
+						</p>
+					</div>
+				</div>
+				{#if payslipMode}
+					{#if latestPayslip}
+						<button
+							type="button"
+							class="mt-3 inline-flex items-center gap-1.5 rounded-xl px-2 py-1 text-label-lg text-primary hover:bg-primary-fixed"
+							onclick={copyPayslip}
+						>
+							<IconCopy class="size-5" aria-hidden="true" />{m.payslip_copy({
+								period: new Intl.DateTimeFormat(locale, {
+									month: 'long',
+									year: 'numeric',
+									timeZone: 'UTC'
+								}).format(new Date(`${latestPayslip.period}-01T00:00:00Z`))
+							})}
+						</button>
+					{/if}
+					<div class="mt-3">
+						{#key payslipVersion}
+							<PayslipLines
+								bind:net={payslipNet}
+								values={payslipStart}
+								currency={account?.currency ?? 'COP'}
+								{locale}
+								period={date.slice(0, 7)}
+							/>
+						{/key}
+					</div>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 
 	<div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
 		<DatePicker
 			label={m.tx_date()}
 			name="date"
-			value={initial?.date || today}
+			bind:value={date}
 			max={today}
 			{today}
 			locale={page.data.locale}
