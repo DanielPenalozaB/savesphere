@@ -57,6 +57,13 @@
       "when": 1795994403814,
       "tag": "0007_planning_cushion",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796088437695,
+      "tag": "0008_payslips",
+      "breakpoints": true
     }
   ]
 }

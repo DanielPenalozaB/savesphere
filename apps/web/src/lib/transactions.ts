@@ -19,6 +19,8 @@ export interface TransactionView {
 	occurredAt: string;
 	/** Expenses, income and transfers can be edited; balance adjustments are redone instead. */
 	editable: boolean;
+	/** Income can carry a payslip ("desprendible") breaking it down. */
+	payslip: 'none' | 'available' | 'present';
 }
 
 /** Turns a ledger transaction (header + entries) into what a list row shows. */
@@ -37,7 +39,12 @@ export function describeTransaction(
 		accountName: account?.name ?? '—',
 		currency: account?.currency ?? 'USD',
 		occurredAt: tx.occurredAt,
-		editable: tx.kind !== 'adjustment'
+		editable: tx.kind !== 'adjustment',
+		payslip: (tx.kind !== 'income'
+			? 'none'
+			: tx.hasPayslip
+				? 'present'
+				: 'available') as TransactionView['payslip']
 	};
 
 	if (tx.kind === 'transfer') {

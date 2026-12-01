@@ -10,6 +10,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { GoalsModule } from './goals/goals.module.js';
 import { HealthController } from './health/health.controller.js';
 import { MeModule } from './me/me.module.js';
+import { PayrollModule } from './payroll/payroll.module.js';
 import { PlanningModule } from './planning/planning.module.js';
 import { RecurringModule } from './recurring/recurring.module.js';
 import { TransactionsModule } from './transactions/transactions.module.js';
@@ -31,7 +32,8 @@ export class AppModule {
 				RecurringModule,
 				GoalsModule,
 				BudgetsModule,
-				PlanningModule
+				PlanningModule,
+				PayrollModule
 			],
 			controllers: [HealthController]
 		};

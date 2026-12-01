@@ -3,6 +3,7 @@ export * from './reference.js';
 export * from './auth.js';
 export * from './ledger.js';
 export * from './planning.js';
+export * from './payroll.js';
 export * from './insights.js';
 export * from './notifications.js';
 export * from './ai.js';

@@ -2,6 +2,7 @@
 	import IconDelete from '~icons/material-symbols/delete-outline';
 	import IconMore from '~icons/material-symbols/more-vert';
 	import IconEdit from '~icons/material-symbols/edit-outline';
+	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
 	import { flip } from 'svelte/animate';
 	import { fade, fly } from 'svelte/transition';
 	import { enhance } from '$app/forms';
@@ -115,6 +116,15 @@
 					{m.tx_edit()}
 				</a>
 			{/if}
+			{#if tx.payslip !== 'none'}
+				<a
+					href={resolve('/(app)/activity/[id]/payslip', { id: tx.id })}
+					class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-lg text-on-surface hover:bg-surface-container-low"
+				>
+					<IconReceipt class="size-5" aria-hidden="true" />
+					{m.payslip_title()}
+				</a>
+			{/if}
 			<form
 				method="POST"
 				action={deleteAction}
@@ -149,7 +159,15 @@
 			>
 				{@render icon(tx, 'size-11')}
 				<div class="min-w-0 flex-1">
-					<p class="truncate text-title-sm">{tx.title}</p>
+					<p class="flex min-w-0 items-center gap-1.5 text-title-sm">
+						<span class="truncate">{tx.title}</span>
+						{#if tx.payslip === 'present'}
+							<IconReceipt
+								class="size-4 shrink-0 text-on-surface-variant"
+								aria-label={m.payslip_title()}
+							/>
+						{/if}
+					</p>
 					<p class="truncate text-body-sm text-on-surface-variant">
 						{[tx.categoryName, tx.accountName].filter(Boolean).join(' • ')}
 					</p>
@@ -183,7 +201,15 @@
 						>
 							{@render icon(tx, 'size-10')}
 							<div class="min-w-0 flex-1">
-								<p class="truncate text-label-lg">{tx.title}</p>
+								<p class="flex min-w-0 items-center gap-1.5 text-label-lg">
+									<span class="truncate">{tx.title}</span>
+									{#if tx.payslip === 'present'}
+										<IconReceipt
+											class="size-4 shrink-0 text-on-surface-variant"
+											aria-label={m.payslip_title()}
+										/>
+									{/if}
+								</p>
 								<p class="truncate text-body-sm text-on-surface-variant">
 									{tx.categoryName ?? tx.accountName} · {time.format(new Date(tx.occurredAt))}
 								</p>

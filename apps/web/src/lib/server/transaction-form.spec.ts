@@ -109,6 +109,7 @@ describe('editing', () => {
 		description: 'Café',
 		note: null,
 		source: 'app',
+		hasPayslip: false,
 		entries: [{ accountId: 'cop-1', amountMinor: -2_850_000 }],
 		createdAt: '2026-10-23T18:30:00.000Z',
 		...overrides

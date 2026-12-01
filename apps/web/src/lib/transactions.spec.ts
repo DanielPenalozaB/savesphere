@@ -18,6 +18,7 @@ const tx = (overrides: Partial<Transaction>): Transaction => ({
 	description: null,
 	note: null,
 	source: 'app',
+	hasPayslip: false,
 	entries: [{ accountId: 'a1', amountMinor: -2_850_000 }],
 	createdAt: '2026-10-20T15:00:00.000Z',
 	...overrides
