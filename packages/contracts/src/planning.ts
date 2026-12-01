@@ -71,7 +71,12 @@ export const simulatePurchaseSchema = z.object({
 	/** The day it would be bought: today or later. */
 	on: isoDate,
 	/** 1 = one payment; more = equal payments without interest on the next paydays. */
-	installments: z.number().int().min(1).max(24).default(1)
+	installments: z.number().int().min(1).max(24).default(1),
+	/**
+	 * Interest on several payments, E.A. in ppm (28.01 % = 280100). Defaults to the card's rate
+	 * from its terms (0 for other accounts); 0 for an interest-free promotion.
+	 */
+	annualRatePpm: z.number().int().min(0).max(10_000_000).optional()
 });
 export type SimulatePurchaseInput = z.infer<typeof simulatePurchaseSchema>;
 
@@ -89,7 +94,18 @@ export const purchaseSimulationSchema = z.object({
 	recommendedOn: isoDate.nullable(),
 	/** The fewest payments (up to 6) that would make it fit on the chosen day, when it doesn't. */
 	alternativeInstallments: z.number().int().nullable(),
-	payments: z.array(z.object({ date: isoDate, amountMinor: z.number().int() })),
+	/** The rate used for the payments (0: no interest). */
+	annualRatePpm: z.number().int(),
+	payments: z.array(
+		z.object({
+			date: isoDate,
+			/** Interest included. */
+			amountMinor: z.number().int(),
+			interestMinor: z.number().int()
+		})
+	),
+	/** All the interest the payments add. */
+	interestMinor: z.number().int(),
 	/** The projection with the purchase. */
 	points: z.array(cashFlowPointSchema),
 	lowest: z.object({ date: isoDate, balanceMinor: z.number().int() })

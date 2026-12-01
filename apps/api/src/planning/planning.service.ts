@@ -18,6 +18,7 @@ import {
 	type ReceivedIncome
 } from '@savesphere/core';
 import {
+	accountTerms,
 	categories,
 	transactionEntries,
 	transactions,
@@ -88,6 +89,14 @@ export class PlanningService {
 			throw AppError.validation('The account must be in your base currency');
 		}
 		if (input.on < today) throw AppError.validation('The purchase date cannot be in the past');
+		const onCredit = isDebtKind(account.kind);
+		const [terms] = onCredit
+			? await this.db
+					.select({ rate: accountTerms.annualRatePpm, dueDay: accountTerms.paymentDueDay })
+					.from(accountTerms)
+					.where(and(eq(accountTerms.userId, userId), eq(accountTerms.accountId, account.id)))
+			: [];
+		const annualRatePpm = input.annualRatePpm ?? terms?.rate ?? 0;
 
 		const result = simulatePurchase({
 			today,
@@ -100,14 +109,17 @@ export class PlanningService {
 			priceMinor: input.priceMinor,
 			on: input.on,
 			installments: input.installments,
-			onCredit: isDebtKind(account.kind),
+			onCredit,
+			annualRatePpm,
+			dueDay: terms?.dueDay ?? null,
 			label: input.itemName
 		});
 		return {
 			currency: ctx.currency,
 			today,
 			cushionMinor: ctx.cushionMinor,
-			onCredit: isDebtKind(account.kind),
+			onCredit,
+			annualRatePpm: input.installments > 1 ? annualRatePpm : 0,
 			...result,
 			// The chart shows the same days as the projection.
 			points: result.points.slice(0, SEARCH_DAYS + 1)

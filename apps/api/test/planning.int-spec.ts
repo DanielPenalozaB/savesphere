@@ -288,6 +288,39 @@ describe('planning projection', () => {
 			});
 		});
 
+		it('adds the card interest on several payments, on its payment day', async () => {
+			const { agent } = await signUp(t.app);
+			const { card } = await withIncome(agent);
+			await agent
+				.put(`/api/accounts/${card}/terms`)
+				.send({ annualRatePpm: 280_100, paymentDueDay: 2 })
+				.expect(200);
+			const res = await simulate(agent, {
+				priceMinor: 120_000_000,
+				accountId: card,
+				installments: 3,
+				on: '2026-12-10',
+				today: '2026-12-10'
+			}).expect(200);
+			expect(res.body.data).toMatchObject({ annualRatePpm: 280_100, interestMinor: 5_024_064 });
+			expect(res.body.data.payments.map((p: { date: string }) => p.date)).toEqual([
+				'2027-01-02',
+				'2027-02-02',
+				'2027-03-02'
+			]);
+
+			// An interest-free promotion; and one payment never pays interest.
+			const promo = await simulate(agent, {
+				priceMinor: 120_000_000,
+				accountId: card,
+				installments: 3,
+				annualRatePpm: 0
+			}).expect(200);
+			expect(promo.body.data).toMatchObject({ annualRatePpm: 0, interestMinor: 0 });
+			const once = await simulate(agent, { priceMinor: 120_000_000, accountId: card }).expect(200);
+			expect(once.body.data).toMatchObject({ annualRatePpm: 0, interestMinor: 0 });
+		});
+
 		it('rejects another currency, a past date and accounts that are not yours', async () => {
 			const { agent } = await signUp(t.app);
 			const { checking } = await withIncome(agent);

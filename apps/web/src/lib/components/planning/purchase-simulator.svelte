@@ -33,6 +33,8 @@
 		envelope?: { limitMinor: number; spentMinor: number } | null;
 		priceMinor?: number | null;
 		onclear: () => void;
+		/** Each card's E.A. rate in ppm (null: not saved), for purchases in several payments. */
+		cardRates?: Record<string, number | null>;
 	}
 
 	let {
@@ -45,7 +47,8 @@
 		simulation = null,
 		envelope = null,
 		priceMinor = null,
-		onclear
+		onclear,
+		cardRates = {}
 	}: Props = $props();
 
 	let busy = $state(false);
@@ -65,6 +68,15 @@
 	// svelte-ignore state_referenced_locally
 	let accountId = $state(values?.accountId || accounts[0]?.id || '');
 	const account = $derived(accounts.find((a) => a.id === accountId));
+	// svelte-ignore state_referenced_locally
+	let installments = $state(values?.installments || '1');
+	/** A card in several payments may pay interest: its rate shows, editable. */
+	const onCard = $derived(account?.kind === 'credit_card');
+	const cardRate = $derived(account ? (cardRates[account.id] ?? null) : null);
+	const percent = $derived(
+		new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false })
+	);
+	const ratePercent = (ppm: number) => `${percent.format(ppm / 10_000)} %`;
 
 	const accountItems = $derived(
 		accounts.map((a) => ({
@@ -96,6 +108,7 @@
 		amount: m.planning_sim_error_amount,
 		account: m.planning_sim_error_account,
 		date: m.planning_sim_error_date,
+		rate: m.planning_sim_error_rate,
 		generic: m.due_error_generic
 	};
 
@@ -171,8 +184,29 @@
 	/>
 	<label class="block space-y-1">
 		<span class="text-label-lg">{m.planning_sim_installments()}</span>
-		<Select name="installments" items={installmentItems} value={values?.installments || '1'} />
+		<Select name="installments" items={installmentItems} bind:value={installments} />
 	</label>
+	{#if onCard && installments !== '1'}
+		{#key accountId}
+			<label class="block space-y-1 sm:col-span-3">
+				<span class="text-label-lg">{m.planning_sim_rate()}</span>
+				<input
+					name="rate"
+					inputmode="decimal"
+					autocomplete="off"
+					value={values?.accountId === accountId && values.rate !== ''
+						? values.rate
+						: cardRate !== null
+							? percent.format(cardRate / 10_000)
+							: ''}
+					class={[inputClass, 'tabular-nums']}
+				/>
+				<span class="block text-body-sm text-on-surface-variant">
+					{cardRate === null ? m.planning_sim_rate_missing() : m.planning_sim_rate_hint()}
+				</span>
+			</label>
+		{/key}
+	{/if}
 	<label class="block space-y-1">
 		<span class="text-label-lg">{m.planning_sim_category()}</span>
 		<Select name="categoryId" items={categoryItems} value={values?.categoryId ?? ''} />
@@ -236,14 +270,32 @@
 							<span class="first-letter:uppercase">
 								{shortDate.format(at(payment.date)).replace('.', '')}
 							</span>
-							<span class="tabular-nums">-{money(payment.amountMinor)}</span>
+							<span class="text-end tabular-nums">
+								-{money(payment.amountMinor)}
+								{#if payment.interestMinor > 0}
+									<span class="block text-body-sm text-on-surface-variant">
+										{m.planning_sim_payment_interest({ amount: money(payment.interestMinor) })}
+									</span>
+								{/if}
+							</span>
 						</li>
 					{/each}
 				</ul>
 				{#if simulation.onCredit}
 					<p class="mt-2 flex items-start gap-2 text-body-sm text-on-surface-variant">
 						<IconCard class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						{m.planning_sim_on_credit()}
+						<span>
+							{m.planning_sim_on_credit()}
+							{#if simulation.payments.length > 1}
+								{simulation.interestMinor > 0 && priceMinor !== null
+									? m.planning_sim_interest({
+											rate: ratePercent(simulation.annualRatePpm),
+											interest: money(simulation.interestMinor),
+											total: money(priceMinor + simulation.interestMinor)
+										})
+									: m.planning_sim_no_interest()}
+							{/if}
+						</span>
 					</p>
 				{/if}
 			</div>

@@ -138,6 +138,7 @@
 		priceMinor={purchase && 'priceMinor' in purchase ? purchase.priceMinor : null}
 		onclear={() => (cleared = purchase)}
 		bind:this={simulatorRef}
+		cardRates={data.cardRates}
 	/>
 {/snippet}
 

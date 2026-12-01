@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type {
 	Account,
+	AccountTerms,
 	Budget,
 	BudgetSpending,
 	Projection,
@@ -19,12 +20,22 @@ import type { Actions, PageServerLoad } from './$types';
 const HORIZON = 60;
 
 export const load: PageServerLoad = async (event) => {
-	const { settings } = await event.parent();
+	const { settings, accounts } = await event.parent();
 	const today = zonedDate(new Date(), settings.timezone);
-	const projection = await serverApi(event).get<Projection>(
-		`/planning/projection?today=${today}&days=${HORIZON}`
-	);
-	return { projection };
+	const api = serverApi(event);
+	const [projection, cardTerms] = await Promise.all([
+		api.get<Projection>(`/planning/projection?today=${today}&days=${HORIZON}`),
+		// Each card's E.A. rate, to show and use for purchases in several payments.
+		Promise.all(
+			accounts
+				.filter((a) => a.kind === 'credit_card')
+				.map(async (a) => {
+					const terms = await api.get<AccountTerms | null>(`/accounts/${a.id}/terms`);
+					return [a.id, terms?.annualRatePpm ?? null] as const;
+				})
+		)
+	]);
+	return { projection, cardRates: Object.fromEntries(cardTerms) as Record<string, number | null> };
 };
 
 export const actions: Actions = {

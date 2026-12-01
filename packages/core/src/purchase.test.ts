@@ -39,11 +39,13 @@ const base = (overrides: Partial<PurchaseInput>): PurchaseInput => ({
 
 describe('purchasePayments', () => {
 	it('pays at once, or the first on the day and the rest on the next paydays', () => {
-		expect(purchasePayments(base({}))).toEqual([{ date: '2026-11-30', amountMinor: 550_000 }]);
+		expect(purchasePayments(base({}))).toEqual([
+			{ date: '2026-11-30', amountMinor: 550_000, interestMinor: 0 }
+		]);
 		expect(purchasePayments(base({ priceMinor: 1_000_001, installments: 3 }))).toEqual([
-			{ date: '2026-11-30', amountMinor: 333_335 },
-			{ date: '2026-12-25', amountMinor: 333_333 },
-			{ date: '2027-01-29', amountMinor: 333_333 }
+			{ date: '2026-11-30', amountMinor: 333_335, interestMinor: 0 },
+			{ date: '2026-12-25', amountMinor: 333_333, interestMinor: 0 },
+			{ date: '2027-01-29', amountMinor: 333_333, interestMinor: 0 }
 		]);
 	});
 
@@ -58,6 +60,50 @@ describe('purchasePayments', () => {
 			)
 		).toEqual(['2027-01-31', '2027-02-28', '2027-03-31']);
 		expect(() => purchasePayments(base({ installments: 0 }))).toThrow(RangeError);
+	});
+});
+
+describe('card payments with interest', () => {
+	// 28.01 % E.A. ≈ 2.0791 % a month, like DAVIbank Gold; due on the 2nd.
+	const card = (overrides: Partial<PurchaseInput>) =>
+		base({
+			onCredit: true,
+			annualRatePpm: 280_100,
+			dueDay: 2,
+			priceMinor: 1_200_000,
+			...overrides
+		});
+
+	it('falls on the card payment day each month', () => {
+		expect(purchasePayments(card({ installments: 3 })).map((p) => p.date)).toEqual([
+			'2026-12-02',
+			'2027-01-02',
+			'2027-02-02'
+		]);
+		// Bought on the 2nd itself: the first payment is next month's.
+		expect(purchasePayments(card({ on: '2026-12-02' }))[0]!.date).toBe('2027-01-02');
+	});
+
+	it('adds interest as fixed installments, settling the exact price', () => {
+		const payments = purchasePayments(card({ installments: 3 }));
+		expect(payments.map((p) => p.interestMinor)).toEqual([24_949, 16_803, 8_488]);
+		const interest = payments.reduce((sum, p) => sum + p.interestMinor, 0);
+		const total = payments.reduce((sum, p) => sum + p.amountMinor, 0);
+		expect(total - interest).toBe(1_200_000);
+		// Equal installments, give or take the last one's rounding.
+		expect(Math.abs(payments[0]!.amountMinor - payments[2]!.amountMinor)).toBeLessThanOrEqual(2);
+	});
+
+	it('charges no interest in one payment or at 0 %', () => {
+		expect(purchasePayments(card({}))).toEqual([
+			{ date: '2026-12-02', amountMinor: 1_200_000, interestMinor: 0 }
+		]);
+		expect(
+			purchasePayments(card({ installments: 2, annualRatePpm: 0 })).every(
+				(p) => p.interestMinor === 0
+			)
+		).toBe(true);
+		expect(simulatePurchase(card({ installments: 3 })).interestMinor).toBe(50_240);
 	});
 });
 

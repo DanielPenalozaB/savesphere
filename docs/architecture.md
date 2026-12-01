@@ -153,7 +153,9 @@ when it's within a week of it, with the balances recorded since then drawn befor
 "¿Me alcanza?" (`core/purchase.ts`, `POST /planning/simulate`, nothing saved) tries a purchase on
 the projection with rules, no AI: it fits when the money available stays above the cushion from
 its first payment on; otherwise it says from which day it would (next 60 days) or in how many
-interest-free payments on paydays (up to 6). Card purchases leave on the paydays after them; with
+payments on paydays (up to 6). Card purchases leave on the card's payment day each month (else the
+paydays after them) and, in several payments, pay its E.A. rate from the account terms as fixed
+installments (editable: 0 for an interest-free promotion; one payment never pays interest); with
 a category, the page also shows the effect on this month's budget envelope.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
 goals follow-ups (net-worth history chart, AI forecast card), insights and reports (BullMQ

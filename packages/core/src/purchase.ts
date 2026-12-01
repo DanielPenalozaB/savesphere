@@ -6,6 +6,7 @@ import {
 	type DatedCashFlowEvent,
 	type RecurringFlow
 } from './cash-flow.js';
+import { RATE_PPM, monthlyFromAnnualPpm } from './rates.js';
 import { occurrences } from './recurrence.js';
 
 /**
@@ -34,13 +35,22 @@ export interface PurchaseInput {
 	 * card is paid), not on the day itself.
 	 */
 	onCredit: boolean;
+	/**
+	 * Interest on several payments (a card's E.A. rate, in ppm); 0 or absent: none. One payment
+	 * never pays interest (paid in full by the due date).
+	 */
+	annualRatePpm?: number;
+	/** A card's payment day: its payments fall on it each month instead of on paydays. */
+	dueDay?: number | null;
 	label: string;
 }
 
 export interface PurchasePayment {
 	date: string;
-	/** Positive: what leaves that day. */
+	/** Positive: what leaves that day, interest included. */
 	amountMinor: number;
+	/** The interest within it. */
+	interestMinor: number;
 }
 
 export interface PurchaseSimulation {
@@ -50,6 +60,8 @@ export interface PurchaseSimulation {
 	/** When it doesn't fit at once: the fewest payments that would make it fit on `on`. */
 	alternativeInstallments: number | null;
 	payments: PurchasePayment[];
+	/** All the interest the payments add (0 without a rate or in one payment). */
+	interestMinor: number;
 	/** The projection with the purchase on `on`. */
 	points: CashFlowPoint[];
 	lowest: { date: string; balanceMinor: number };
@@ -75,34 +87,79 @@ function addMonths(date: string, months: number): string {
 	return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
+/** The first `day` of a month strictly after `date`, then monthly (clamped to short months). */
+function monthlyOn(day: number, after: string, count: number): string[] {
+	const [y, m] = after.split('-').map(Number) as [number, number];
+	const dates: string[] = [];
+	for (let k = 0; dates.length < count; k++) {
+		const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+		const date = new Date(Date.UTC(y, m - 1 + k, Math.min(day, last))).toISOString().slice(0, 10);
+		if (date > after) dates.push(date);
+	}
+	return dates;
+}
+
+/**
+ * Splits the price into payments. Without interest: equal parts, the remainder on the first.
+ * With a rate: fixed installments (French amortization) at the monthly equivalent of the E.A.
+ * rate, the interest on what's still owed each month, rounded to whole minor units; the last
+ * one settles what's left.
+ */
+function amounts(
+	priceMinor: number,
+	installments: number,
+	annualRatePpm: number
+): { amountMinor: number; interestMinor: number }[] {
+	if (installments === 1 || annualRatePpm <= 0) {
+		const share = Math.floor(priceMinor / installments);
+		return Array.from({ length: installments }, (_, index) => ({
+			amountMinor: share + (index === 0 ? priceMinor - share * installments : 0),
+			interestMinor: 0
+		}));
+	}
+	const rate = monthlyFromAnnualPpm(annualRatePpm) / RATE_PPM;
+	const installment = Math.round((priceMinor * rate) / (1 - (1 + rate) ** -installments));
+	let owed = priceMinor;
+	return Array.from({ length: installments }, (_, index) => {
+		const interestMinor = Math.round(owed * rate);
+		const principal = index === installments - 1 ? owed : installment - interestMinor;
+		owed -= principal;
+		return { amountMinor: principal + interestMinor, interestMinor };
+	});
+}
+
 /**
  * When each payment leaves: in cash, the first on the day itself and the rest on the next
- * paydays; on credit, all of them on the paydays after it. Without income, monthly. Equal
- * amounts, the remainder on the first one.
+ * paydays; on credit, on the card's payment day each month (when known), else on the paydays
+ * after it. Without income, monthly.
  */
 export function purchasePayments(
-	input: Pick<PurchaseInput, 'flows' | 'priceMinor' | 'on' | 'installments' | 'onCredit'>
+	input: Pick<
+		PurchaseInput,
+		'flows' | 'priceMinor' | 'on' | 'installments' | 'onCredit' | 'annualRatePpm' | 'dueDay'
+	>
 ): PurchasePayment[] {
-	const { flows, priceMinor, on, installments, onCredit } = input;
+	const { flows, priceMinor, on, installments, onCredit, dueDay } = input;
 	if (!Number.isInteger(installments) || installments < 1) {
 		throw new RangeError('installments must be a whole number ≥ 1');
 	}
-	const later = paydays(flows, addDays(on, 1), addDays(on, 31 * (installments + 1)));
-	const dates: string[] = onCredit ? [] : [on];
-	for (const date of later) {
-		if (dates.length >= installments) break;
-		dates.push(date);
+	let dates: string[];
+	if (onCredit && dueDay) {
+		dates = monthlyOn(dueDay, on, installments);
+	} else {
+		const later = paydays(flows, addDays(on, 1), addDays(on, 31 * (installments + 1)));
+		dates = onCredit ? [] : [on];
+		for (const date of later) {
+			if (dates.length >= installments) break;
+			dates.push(date);
+		}
+		for (let month = 1; dates.length < installments; month++) {
+			const date = addMonths(on, month);
+			if (date > (dates.at(-1) ?? '')) dates.push(date);
+		}
 	}
-	for (let month = 1; dates.length < installments; month++) {
-		const date = addMonths(on, month);
-		if (date > (dates.at(-1) ?? '')) dates.push(date);
-	}
-
-	const share = Math.floor(priceMinor / installments);
-	return dates.map((date, index) => ({
-		date,
-		amountMinor: share + (index === 0 ? priceMinor - share * installments : 0)
-	}));
+	const split = amounts(priceMinor, installments, input.annualRatePpm ?? 0);
+	return dates.map((date, index) => ({ date, ...split[index]! }));
 }
 
 export function simulatePurchase(input: PurchaseInput): PurchaseSimulation {
@@ -157,6 +214,7 @@ export function simulatePurchase(input: PurchaseInput): PurchaseSimulation {
 		recommendedOn,
 		alternativeInstallments,
 		payments: chosen.payments,
+		interestMinor: chosen.payments.reduce((sum, p) => sum + p.interestMinor, 0),
 		points: chosen.projection.points,
 		lowest: chosen.projection.lowest
 	};

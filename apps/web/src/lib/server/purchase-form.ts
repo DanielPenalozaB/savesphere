@@ -1,7 +1,7 @@
 import type { Account, Budget, SimulatePurchaseInput } from '@savesphere/contracts';
 import { parseAmount } from '#lib/money.ts';
 
-export type PurchaseFormError = 'item' | 'amount' | 'account' | 'date';
+export type PurchaseFormError = 'item' | 'amount' | 'account' | 'date' | 'rate';
 
 /** What the "Can I afford it?" form sends back, so nothing typed is lost. */
 export interface PurchaseFormValues {
@@ -11,6 +11,8 @@ export interface PurchaseFormValues {
 	categoryId: string;
 	on: string;
 	installments: string;
+	/** A card's E.A. rate as typed ("28,01"); empty: the card's own. */
+	rate: string;
 }
 
 const text = (data: FormData, name: string) => {
@@ -25,7 +27,8 @@ export function readPurchaseForm(data: FormData): PurchaseFormValues {
 		accountId: text(data, 'accountId'),
 		categoryId: text(data, 'categoryId'),
 		on: text(data, 'on'),
-		installments: text(data, 'installments')
+		installments: text(data, 'installments'),
+		rate: text(data, 'rate')
 	};
 }
 
@@ -47,7 +50,32 @@ export function toSimulateInput(
 	const on = values.on || today;
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on < today) return { error: 'date' };
 	const installments = Math.min(24, Math.max(1, Number.parseInt(values.installments, 10) || 1));
-	return { input: { today, itemName, priceMinor, accountId: account.id, on, installments } };
+	let annualRatePpm: number | undefined;
+	if (values.rate !== '') {
+		const ppm = parseRatePpm(values.rate, locale);
+		if (ppm === null) return { error: 'rate' };
+		annualRatePpm = ppm;
+	}
+	return {
+		input: {
+			today,
+			itemName,
+			priceMinor,
+			accountId: account.id,
+			on,
+			installments,
+			...(annualRatePpm !== undefined && { annualRatePpm })
+		}
+	};
+}
+
+/** A percentage as typed ("28,01" in es-CO) → ppm (280100); up to two decimals, at most 1000 %. */
+export function parseRatePpm(text: string, locale: string): number | null {
+	if (/^0+([.,]0*)?$/.test(text)) return 0;
+	// Read like an amount with two decimals: 28,01 → 2801 hundredths of a percent.
+	const hundredths = parseAmount(text, 'USD', locale);
+	if (hundredths === null || hundredths > 100_000) return null;
+	return hundredths * 100;
 }
 
 /** The envelope a purchase would land in: the active budget that has a limit for its category. */

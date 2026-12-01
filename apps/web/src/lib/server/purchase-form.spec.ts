@@ -1,6 +1,11 @@
 import type { Budget } from '@savesphere/contracts';
 import { describe, expect, it } from 'vitest';
-import { envelopeFor, toSimulateInput, type PurchaseFormValues } from './purchase-form.ts';
+import {
+	envelopeFor,
+	parseRatePpm,
+	toSimulateInput,
+	type PurchaseFormValues
+} from './purchase-form.ts';
 
 const ctx = { accounts: [{ id: 'nomina', currency: 'COP' }], locale: 'es-CO', today: '2026-11-30' };
 const values = (overrides: Partial<PurchaseFormValues>): PurchaseFormValues => ({
@@ -10,6 +15,7 @@ const values = (overrides: Partial<PurchaseFormValues>): PurchaseFormValues => (
 	categoryId: '',
 	on: '',
 	installments: '',
+	rate: '',
 	...overrides
 });
 
@@ -28,6 +34,17 @@ describe('toSimulateInput', () => {
 		expect(toSimulateInput(values({ on: '2026-12-25', installments: '3' }), ctx)).toMatchObject({
 			input: { on: '2026-12-25', installments: 3 }
 		});
+	});
+
+	it("passes a typed card rate, or leaves it to the card's own", () => {
+		expect(toSimulateInput(values({ rate: '28,01' }), ctx)).toMatchObject({
+			input: { annualRatePpm: 280_100 }
+		});
+		expect(toSimulateInput(values({ rate: '0' }), ctx)).toMatchObject({
+			input: { annualRatePpm: 0 }
+		});
+		expect(toSimulateInput(values({}), ctx)).not.toHaveProperty('input.annualRatePpm');
+		expect(toSimulateInput(values({ rate: 'mucho' }), ctx)).toEqual({ error: 'rate' });
 	});
 
 	it('rejects a missing item, price or account, and past dates', () => {
@@ -66,5 +83,14 @@ describe('envelopeFor', () => {
 			envelopeFor([budget({ startsOn: '2026-12-01' })], 'tech', 'COP', '2026-11-30')
 		).toBeNull();
 		expect(envelopeFor([budget({ endsOn: '2026-11-15' })], 'tech', 'COP', '2026-11-30')).toBeNull();
+	});
+});
+
+describe('parseRatePpm', () => {
+	it('reads percentages in the locale, up to 1000 %', () => {
+		expect(parseRatePpm('28,01', 'es-CO')).toBe(280_100);
+		expect(parseRatePpm('22.27', 'en-US')).toBe(222_700);
+		expect(parseRatePpm('0,0', 'es-CO')).toBe(0);
+		expect(parseRatePpm('1001', 'es-CO')).toBeNull();
 	});
 });
