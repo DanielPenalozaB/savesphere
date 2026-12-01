@@ -127,7 +127,11 @@ linked to a savings account; adding or taking out money with a source account re
 transfer (linked from the allocation), while money added without one stays an earmark. Accounts
 can be renamed, change type before they have movements, and be brought in line with the bank
 with a balance adjustment. Movements can be edited (`PUT /transactions/:id` rebuilds their entries; one that
-funds a goal keeps its accounts and the goal follows its amount). Recurring items (fixed income and expenses, and subscriptions as a
+funds a goal keeps its accounts and the goal follows its amount). An income can carry a payslip
+("desprendible": `payslips` + `payslip_lines`, earnings and deductions, `/transactions/:id/payslip`)
+that explains it: its net is checked against what arrived, and `/payslips/year` adds up each
+concept (health, pension, withholding tax) per year. Editing the movement into something else
+removes it. Recurring items (fixed income and expenses, and subscriptions as a
 flag on them) live in `recurring_rules` with a documented RRULE subset (`core/recurrence.ts`:
 weekly, monthly on a day or on a weekday by position such as the last Friday, or specific months
 a year; missing days fall on the month's last day). The

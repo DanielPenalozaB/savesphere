@@ -86,6 +86,8 @@ export const transactionSchema = z.object({
 	note: z.string().nullable(),
 	source: transactionSource,
 	entries: z.array(transactionEntrySchema),
+	/** An income with a payslip ("desprendible") breaking it down. */
+	hasPayslip: z.boolean(),
 	createdAt: isoDateTime
 });
 export type Transaction = z.infer<typeof transactionSchema>;

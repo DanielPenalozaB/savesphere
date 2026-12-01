@@ -61,3 +61,4 @@ export const notificationType = pgEnum('notification_type', [
 ]);
 export const deliveryStatus = pgEnum('delivery_status', ['pending', 'sent', 'failed', 'read']);
 export const credentialStatus = pgEnum('credential_status', ['active', 'invalid', 'revoked']);
+export const payslipLineKind = pgEnum('payslip_line_kind', ['earning', 'deduction']);

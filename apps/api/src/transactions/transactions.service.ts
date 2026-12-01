@@ -13,6 +13,7 @@ import {
 	accounts,
 	categories,
 	goalAllocations,
+	payslips,
 	transactionEntries,
 	transactions,
 	type Database
@@ -275,6 +276,10 @@ export class TransactionsService {
 					note: input.note ?? null
 				})
 				.where(eq(transactions.id, id));
+			// A payslip only explains income.
+			if (input.kind !== 'income') {
+				await tx.delete(payslips).where(eq(payslips.transactionId, id));
+			}
 			await tx.delete(transactionEntries).where(eq(transactionEntries.transactionId, id));
 			await tx
 				.insert(transactionEntries)
@@ -386,19 +391,22 @@ export class TransactionsService {
 
 	private async withEntries(rows: TransactionRow[]): Promise<Transaction[]> {
 		if (rows.length === 0) return [];
-		const entries = await this.db
-			.select({
-				transactionId: transactionEntries.transactionId,
-				accountId: transactionEntries.accountId,
-				amountMinor: transactionEntries.amountMinor
-			})
-			.from(transactionEntries)
-			.where(
-				inArray(
-					transactionEntries.transactionId,
-					rows.map((row) => row.id)
-				)
-			);
+		const ids = rows.map((row) => row.id);
+		const [entries, withPayslip] = await Promise.all([
+			this.db
+				.select({
+					transactionId: transactionEntries.transactionId,
+					accountId: transactionEntries.accountId,
+					amountMinor: transactionEntries.amountMinor
+				})
+				.from(transactionEntries)
+				.where(inArray(transactionEntries.transactionId, ids)),
+			this.db
+				.select({ transactionId: payslips.transactionId })
+				.from(payslips)
+				.where(inArray(payslips.transactionId, ids))
+		]);
+		const payslipFor = new Set(withPayslip.map((row) => row.transactionId));
 
 		const byTransaction = new Map<string, EntryRow[]>();
 		for (const entry of entries) {
@@ -421,6 +429,7 @@ export class TransactionsService {
 					accountId: entry.accountId,
 					amountMinor: toSafeNumber(entry.amountMinor)
 				})),
+			hasPayslip: payslipFor.has(row.id),
 			createdAt: row.createdAt.toISOString()
 		}));
 	}
