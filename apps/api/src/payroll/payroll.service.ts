@@ -73,13 +73,22 @@ export class PayrollService {
 		if (deleted.length === 0) throw AppError.notFound('Payslip');
 	}
 
-	/** The newest payslip, to start the next one from a copy. */
-	async latest(userId: string): Promise<Payslip | null> {
+	/**
+	 * The newest payslip, to start the next one from a copy; with `categoryId`, the newest of an
+	 * income in that category (a salary is copied onto a salary, not onto a refund).
+	 */
+	async latest(userId: string, categoryId?: string): Promise<Payslip | null> {
 		const [row] = await this.db
 			.select({ payslip: payslips })
 			.from(payslips)
 			.innerJoin(transactions, eq(transactions.id, payslips.transactionId))
-			.where(and(eq(payslips.userId, userId), isNull(transactions.deletedAt)))
+			.where(
+				and(
+					eq(payslips.userId, userId),
+					isNull(transactions.deletedAt),
+					categoryId ? eq(transactions.categoryId, categoryId) : undefined
+				)
+			)
 			.orderBy(desc(payslips.period), desc(transactions.occurredAt))
 			.limit(1);
 		if (!row) return null;

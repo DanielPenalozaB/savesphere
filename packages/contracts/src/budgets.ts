@@ -72,3 +72,38 @@ export const budgetSpendingSchema = z.object({
 	envelopes: z.array(z.object({ categoryId: id, spentMinor: z.number().int() }))
 });
 export type BudgetSpending = z.infer<typeof budgetSpendingSchema>;
+
+/** The month a move applies to, "2026-11". */
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM');
+
+/**
+ * Moves part of one envelope's limit to another for a month ("reasignación"): money only moves,
+ * the budget's total stays. The source can't give more than it has that month.
+ */
+export const createBudgetTransferSchema = z
+	.object({
+		fromCategoryId: id,
+		toCategoryId: id,
+		amountMinor: positiveAmountMinor,
+		month,
+		note: z.string().trim().max(120).optional()
+	})
+	.refine((t) => t.fromCategoryId !== t.toCategoryId, {
+		message: 'Choose two different envelopes',
+		path: ['toCategoryId']
+	});
+export type CreateBudgetTransferInput = z.infer<typeof createBudgetTransferSchema>;
+
+export const budgetTransfersQuerySchema = z.object({ month });
+export type BudgetTransfersQuery = z.infer<typeof budgetTransfersQuerySchema>;
+
+export const budgetTransferSchema = z.object({
+	id,
+	fromCategoryId: id,
+	toCategoryId: id,
+	amountMinor: z.number().int(),
+	month,
+	note: z.string().nullable(),
+	createdAt: isoDateTime
+});
+export type BudgetTransfer = z.infer<typeof budgetTransferSchema>;

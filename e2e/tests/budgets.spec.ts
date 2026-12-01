@@ -54,4 +54,25 @@ test('create a budget, see envelopes against spending, then adjust it', async ({
 	await expect(page).toHaveURL('/budgets');
 	await expect(lifestyle).toContainText('$75,000 left');
 	await expect(lifestyle).not.toContainText('over');
+
+	// Move part of Housing's limit to Dining out for this month, then undo it.
+	await page.getByRole('button', { name: 'Move money' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Move money between envelopes' });
+	await dialog.getByLabel('From').click();
+	await page.getByRole('option', { name: /Housing/ }).click();
+	await dialog.getByLabel('To').click();
+	await page.getByRole('option', { name: /Dining out/ }).click();
+	await dialog.getByLabel('Amount').fill('50,000');
+	await dialog.getByLabel('Note (optional)').fill('Birthday dinner');
+	await dialog.getByRole('button', { name: 'Move', exact: true }).click();
+	await expect(dialog).toBeHidden();
+	await expect(lifestyle).toContainText('$125,000 left');
+	await expect(lifestyle).toContainText('+$50,000 moved');
+	const history = page.getByRole('region', { name: 'Reassignment history' });
+	await expect(history).toContainText('Housing → Dining out');
+	await expect(history).toContainText('Birthday dinner');
+
+	await history.getByRole('button', { name: 'Undo Housing → Dining out' }).click();
+	await expect(lifestyle).toContainText('$75,000 left');
+	await expect(history).toContainText("You haven't moved money");
 });

@@ -3,6 +3,7 @@
 	import IconMore from '~icons/material-symbols/more-vert';
 	import IconEdit from '~icons/material-symbols/edit-outline';
 	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
+	import IconList from '~icons/material-symbols/list-alt-outline';
 	import { flip } from 'svelte/animate';
 	import { fade, fly } from 'svelte/transition';
 	import { enhance } from '$app/forms';
@@ -125,6 +126,15 @@
 					{m.payslip_title()}
 				</a>
 			{/if}
+			{#if tx.items !== 'none'}
+				<a
+					href={resolve('/(app)/activity/[id]/items', { id: tx.id })}
+					class="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-label-lg text-on-surface hover:bg-surface-container-low"
+				>
+					<IconList class="size-5" aria-hidden="true" />
+					{m.items_detail()}
+				</a>
+			{/if}
 			<form
 				method="POST"
 				action={deleteAction}
@@ -165,6 +175,11 @@
 							<IconReceipt
 								class="size-4 shrink-0 text-on-surface-variant"
 								aria-label={m.payslip_title()}
+							/>
+						{:else if tx.items === 'present'}
+							<IconList
+								class="size-4 shrink-0 text-on-surface-variant"
+								aria-label={m.items_detail()}
 							/>
 						{/if}
 					</p>
@@ -207,6 +222,11 @@
 										<IconReceipt
 											class="size-4 shrink-0 text-on-surface-variant"
 											aria-label={m.payslip_title()}
+										/>
+									{:else if tx.items === 'present'}
+										<IconList
+											class="size-4 shrink-0 text-on-surface-variant"
+											aria-label={m.items_detail()}
 										/>
 									{/if}
 								</p>

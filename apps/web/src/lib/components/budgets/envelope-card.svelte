@@ -62,6 +62,20 @@
 		<span class="text-body-sm text-on-surface-variant tabular-nums">
 			{m.budgets_limit_of({ limit: money(envelope.limitMinor) })}
 		</span>
+		{#if envelope.movedMinor !== 0}
+			<span
+				class={[
+					'rounded-lg px-1.5 py-0.5 text-label-sm tabular-nums',
+					envelope.movedMinor > 0
+						? 'bg-tertiary-fixed text-tertiary'
+						: 'bg-surface-container-high text-on-surface-variant'
+				]}
+			>
+				{m.budgets_moved({
+					amount: formatMoney(envelope.movedMinor, currency, locale, { signed: true })
+				})}
+			</span>
+		{/if}
 	</p>
 	<div
 		class="h-2 overflow-hidden rounded-full bg-surface-container-highest"

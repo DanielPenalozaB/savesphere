@@ -1,9 +1,11 @@
 import type { Account, Category, CreateTransactionInput, Transaction } from '@savesphere/contracts';
 import { zonedDate, zonedTimeToUtc } from '#lib/dates.ts';
 import { formatMoney, parseAmount } from '#lib/money.ts';
+import { readItemsForm, type ItemFormLine } from '#lib/server/items-form.ts';
+import { readPayslipForm, type PayslipFormValues } from '#lib/server/payslip-form.ts';
 
 export type TransactionFormError =
-	'amount' | 'account' | 'category' | 'same_account' | 'amount_received';
+	'amount' | 'account' | 'category' | 'same_account' | 'amount_received' | 'payslip' | 'items';
 
 /** What the form sends back after a failed submit, so nothing the user typed is lost. */
 export interface TransactionFormValues {
@@ -16,6 +18,10 @@ export interface TransactionFormValues {
 	date: string;
 	description: string;
 	clientRef: string;
+	/** An income recorded with its payslip: its amount is the payslip's net. */
+	payslip?: PayslipFormValues | null;
+	/** An expense recorded with its detail: its amount is the sum. */
+	items?: ItemFormLine[] | null;
 }
 
 interface Context {
@@ -44,7 +50,9 @@ export function readTransactionForm(data: FormData): TransactionFormValues {
 		categoryId: text(data, 'categoryId'),
 		date: text(data, 'date'),
 		description: text(data, 'description'),
-		clientRef: text(data, 'clientRef')
+		clientRef: text(data, 'clientRef'),
+		payslip: kind === 'income' && data.get('withPayslip') === 'on' ? readPayslipForm(data) : null,
+		items: kind === 'expense' && data.get('withItems') === 'on' ? readItemsForm(data) : null
 	};
 }
 

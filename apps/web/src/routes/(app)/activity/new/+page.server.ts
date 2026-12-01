@@ -5,6 +5,8 @@ import { zonedDate } from '#lib/dates.ts';
 import { formatLocale } from '#lib/locale.ts';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { serverApi } from '#lib/server/api.ts';
+import { toItemsInput } from '#lib/server/items-form.ts';
+import { toPayslipInput } from '#lib/server/payslip-form.ts';
 import { readTransactionForm, toTransactionInput } from '#lib/server/transaction-form.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,16 +26,47 @@ export const actions: Actions = {
 			api.get<Category[]>('/categories')
 		]);
 
+		const locale = formatLocale(getLocale(), settings.locale);
 		const result = toTransactionInput(values, {
 			accounts,
 			categories,
-			locale: formatLocale(getLocale(), settings.locale),
+			locale,
 			timeZone: settings.timezone
 		});
 		if ('error' in result) return fail(400, { values, error: result.error });
 
+		// With a payslip: checked before anything is saved, and its net is the amount.
+		let payslip = null;
+		if (values.payslip && result.input.kind === 'income') {
+			const account = accounts.find((a) => a.id === values.accountId)!;
+			const parsed = toPayslipInput(values.payslip, { currency: account.currency, locale });
+			if ('error' in parsed) return fail(400, { values, error: 'payslip' as const });
+			payslip = parsed.input;
+			const net = payslip.lines.reduce(
+				(sum, line) => sum + (line.kind === 'earning' ? line.amountMinor : -line.amountMinor),
+				0
+			);
+			if (net <= 0) return fail(400, { values, error: 'payslip' as const });
+			result.input.amountMinor = net;
+		}
+
+		// With a detail: checked first, and its sum is the amount.
+		let items = null;
+		if (values.items && result.input.kind === 'expense') {
+			const account = accounts.find((a) => a.id === values.accountId)!;
+			const parsed = toItemsInput(values.items, { currency: account.currency, locale });
+			if ('error' in parsed) return fail(400, { values, error: 'items' as const });
+			items = parsed.input;
+			result.input.amountMinor = items.items.reduce(
+				(sum, item) => sum + item.unitPriceMinor * (item.quantity ?? 1),
+				0
+			);
+		}
+
 		try {
-			await api.post('/transactions', result.input);
+			const created = await api.post<{ id: string }>('/transactions', result.input);
+			if (payslip) await api.put(`/transactions/${created.id}/payslip`, payslip);
+			if (items) await api.put(`/transactions/${created.id}/items`, items);
 		} catch {
 			return fail(500, { values, error: 'generic' as const });
 		}
