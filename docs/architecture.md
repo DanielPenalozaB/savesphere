@@ -150,6 +150,11 @@ It is drawn against a cushion (`user_settings.cushion_minor`, default 10% of the
 expenses, reset when the base currency changes). It can also start on the last payday
 (`?from=payday`): the last recurring income date, or the day that income was actually recorded
 when it's within a week of it, with the balances recorded since then drawn before today.
+"¿Me alcanza?" (`core/purchase.ts`, `POST /planning/simulate`, nothing saved) tries a purchase on
+the projection with rules, no AI: it fits when the money available stays above the cushion from
+its first payment on; otherwise it says from which day it would (next 60 days) or in how many
+interest-free payments on paydays (up to 6). Card purchases leave on the paydays after them; with
+a category, the page also shows the effect on this month's budget envelope.
 Next: budget follow-ups (moving money between envelopes with a history, the AI surplus card),
-goals follow-ups (net-worth history chart, AI forecast card), the purchase simulator on top of the projection, insights and reports (BullMQ
+goals follow-ups (net-worth history chart, AI forecast card), insights and reports (BullMQ
 worker on Redis), notifications (web push, email), and Telegram/WhatsApp adapters.

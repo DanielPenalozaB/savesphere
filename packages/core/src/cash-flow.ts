@@ -50,8 +50,10 @@ export function projectCashFlow(input: {
 	startMinor: number;
 	flows: readonly RecurringFlow[];
 	pending?: readonly CashFlowEvent[];
+	/** One-off movements on given days (e.g. a simulated purchase); outside the range: ignored. */
+	extra?: readonly DatedCashFlowEvent[];
 }): CashFlowProjection {
-	const { today, days, startMinor, flows, pending = [] } = input;
+	const { today, days, startMinor, flows, pending = [], extra = [] } = input;
 	if (!Number.isInteger(days) || days < 0) throw new RangeError('days must be a whole number ≥ 0');
 
 	const byDate = new Map<string, CashFlowEvent[]>();
@@ -63,6 +65,7 @@ export function projectCashFlow(input: {
 	for (const event of pending) add(today, event);
 	const from = addDays(today, 1);
 	const to = addDays(today, days + 1);
+	for (const { date, ...event } of extra) if (date >= today && date < to) add(date, event);
 	for (const flow of flows) {
 		for (const date of occurrences(flow.schedule, from, to)) {
 			if (flow.except?.includes(date)) continue;
@@ -117,10 +120,15 @@ export function lastPayday(
 	for (const flow of flows) {
 		if (flow.amountMinor <= 0) continue;
 		const arrivals = received.filter((r) => r.flowId === flow.id && r.date <= today);
-		for (const due of occurrences(flow.schedule, scheduleFrom, scheduleTo)) {
+		// A week before the item starts too: its first payment may have come in before it was set
+		// up (counted only if it was recorded).
+		const { startsOn } = flow.schedule;
+		const early = { ...flow.schedule, startsOn: addDays(startsOn, -PAYDAY_TOLERANCE_DAYS) };
+		for (const due of occurrences(early, scheduleFrom, scheduleTo)) {
 			const match = arrivals
 				.filter((r) => days(r.date, due) <= PAYDAY_TOLERANCE_DAYS)
 				.sort((a, b) => days(a.date, due) - days(b.date, due))[0];
+			if (due < startsOn && !match) continue;
 			const date = match?.date ?? due;
 			if (date > today || date < from) continue;
 			if (last === null || date > last) last = date;

@@ -7,3 +7,4 @@ export * from './gmf.js';
 export * from './charges.js';
 export * from './recurrence.js';
 export * from './cash-flow.js';
+export * from './purchase.js';
