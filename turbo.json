@@ -21,6 +21,9 @@
 			"dependsOn": ["^build"],
 			"outputs": ["coverage/**"],
 			"cache": false
+		},
+		"@savesphere/web#check": {
+			"dependsOn": ["^build", "@savesphere/web#build"]
 		}
 	}
 }

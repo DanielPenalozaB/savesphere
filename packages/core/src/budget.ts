@@ -105,3 +105,31 @@ function assertProgress({ day, days }: PeriodProgress) {
 	if (!Number.isInteger(day) || !Number.isInteger(days) || days < 1 || day < 1 || day > days)
 		throw new RangeError(`Invalid period progress: day ${day} of ${days}`);
 }
+
+/** Money moved between two envelopes for a month. */
+export interface EnvelopeTransfer {
+	fromCategoryId: string;
+	toCategoryId: string;
+	amountMinor: number;
+}
+
+/**
+ * Each envelope's limit for the month after the moves between envelopes: what it had, minus what
+ * left it, plus what came in. Envelopes without moves keep their limit.
+ */
+export function effectiveLimits(
+	limits: readonly { categoryId: string; limitMinor: number }[],
+	transfers: readonly EnvelopeTransfer[]
+): Map<string, number> {
+	const result = new Map(limits.map((limit) => [limit.categoryId, BigInt(limit.limitMinor)]));
+	for (const transfer of transfers) {
+		const amount = BigInt(transfer.amountMinor);
+		if (result.has(transfer.fromCategoryId)) {
+			result.set(transfer.fromCategoryId, result.get(transfer.fromCategoryId)! - amount);
+		}
+		if (result.has(transfer.toCategoryId)) {
+			result.set(transfer.toCategoryId, result.get(transfer.toCategoryId)! + amount);
+		}
+	}
+	return new Map([...result].map(([id, minor]) => [id, Number(minor)]));
+}

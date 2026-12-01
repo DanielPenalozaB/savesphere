@@ -40,6 +40,37 @@ describe('envelopeViews', () => {
 		expect(views[2]).toMatchObject({ onPace: true, dailyAllowanceMinor: 3_636_363 });
 		expect(views[1]!.onPace).toBe(false);
 	});
+
+	it("uses this month's limits after moves between envelopes", () => {
+		const views = envelopeViews(
+			budget,
+			{
+				budgetId: budget.id,
+				currency: 'COP',
+				envelopes: [{ categoryId: 'dining', spentMinor: 64_000_000 }]
+			},
+			{ day: 20, days: 30 },
+			[
+				{
+					id: 't1',
+					fromCategoryId: 'fun',
+					toCategoryId: 'dining',
+					amountMinor: 5_000_000,
+					month: '2026-11',
+					note: null,
+					createdAt: '2026-11-20T15:00:00.000Z'
+				}
+			]
+		);
+		const dining = views.find((v) => v.categoryId === 'dining')!;
+		const fun = views.find((v) => v.categoryId === 'fun')!;
+		expect(dining).toMatchObject({
+			movedMinor: 5_000_000,
+			state: 'warning',
+			remainingMinor: 1_000_000
+		});
+		expect(fun).toMatchObject({ movedMinor: -5_000_000, remainingMinor: 35_000_000 });
+	});
 });
 
 describe('monthProgress', () => {

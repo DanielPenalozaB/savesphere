@@ -8,7 +8,16 @@
 	import IconCheck from '~icons/material-symbols/check-circle-outline';
 	import type { BudgetBucket } from '@savesphere/contracts';
 	import { bucketTotals, disciplineScore, permille } from '@savesphere/core';
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import IconMove from '~icons/material-symbols/sync-alt';
+	import IconHistory from '~icons/material-symbols/history';
+	import IconClose from '~icons/material-symbols/close';
+	import { amountInput } from '#lib/amount-input.ts';
+	import { categoryLabel } from '#lib/categories.ts';
+	import FormError from '#lib/components/form/form-error.svelte';
+	import Select from '#lib/components/ui/select.svelte';
+	import { toast } from '#lib/toast.svelte.ts';
 	import { BUCKETS, BUCKET_TARGET_PCT, envelopeViews, monthProgress } from '#lib/budgets.ts';
 	import EnvelopeCard from '#lib/components/budgets/envelope-card.svelte';
 	import KpiCard from '#lib/components/ledger/kpi-card.svelte';
@@ -18,12 +27,32 @@
 	import { plural } from '#lib/plural.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
+
+	// Moving money between envelopes (this month).
+	let moveDialog = $state<HTMLDialogElement | null>(null);
+	let moving = $state(false);
+	const moveErrors = {
+		envelopes: m.budgets_move_error_envelopes,
+		amount: m.budgets_move_error_amount,
+		too_much: m.budgets_move_error_too_much,
+		generic: m.budgets_move_error_generic
+	};
+	const moveError = $derived(form && 'move' in form ? form.error : null);
+	const timeFormat = $derived(
+		new Intl.DateTimeFormat(data.locale, {
+			day: 'numeric',
+			month: 'short',
+			hour: 'numeric',
+			minute: '2-digit',
+			timeZone: data.settings.timezone
+		})
+	);
 
 	const progress = $derived(data.today ? monthProgress(data.today) : null);
 	const envelopes = $derived(
 		data.budget && data.spending && progress
-			? envelopeViews(data.budget, data.spending, progress)
+			? envelopeViews(data.budget, data.spending, progress, data.transfers ?? [])
 			: []
 	);
 	const currency = $derived(data.budget?.currency ?? data.settings.baseCurrency);
@@ -41,6 +70,18 @@
 	const overCount = $derived(envelopes.filter((e) => e.state === 'over').length);
 
 	const categoryById = $derived(new Map(data.categories.map((c) => [c.id, c])));
+	const envelopeName = (categoryId: string) => {
+		const category = categoryById.get(categoryId);
+		return category ? categoryLabel(category) : '—';
+	};
+	const envelopeItems = $derived(
+		envelopes.map((e) => ({
+			value: e.categoryId,
+			label: envelopeName(e.categoryId),
+			detail: money(e.remainingMinor),
+			negative: e.remainingMinor < 0
+		}))
+	);
 	const bucketMeta: Record<
 		BudgetBucket,
 		{ title: () => string; intro: () => string; short: () => string; icon: typeof IconNeeds }
@@ -78,14 +119,120 @@
 
 <PageHeader title={m.budgets_title()} intro={m.budgets_intro()}>
 	{#if data.budget}
-		<a
-			href={resolve('budgets/edit')}
-			class="inline-flex items-center justify-center gap-2 self-start rounded-2xl bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
-		>
-			<IconEdit class="size-5" aria-hidden="true" />{m.budgets_edit()}
-		</a>
+		<div class="flex flex-wrap gap-2 self-start md:self-auto">
+			<button
+				type="button"
+				class="inline-flex items-center justify-center gap-2 rounded-2xl bg-surface-container-lowest px-5 py-2.5 text-title-sm text-on-surface shadow-sm ring-1 ring-surface-container-high transition hover:bg-surface-container-low"
+				onclick={() => moveDialog?.showModal()}
+			>
+				<IconMove class="size-5 text-primary" aria-hidden="true" />{m.budgets_move()}
+			</button>
+			<a
+				href={resolve('budgets/edit')}
+				class="inline-flex items-center justify-center gap-2 self-start rounded-2xl bg-primary-container px-5 py-2.5 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
+			>
+				<IconEdit class="size-5" aria-hidden="true" />{m.budgets_edit()}
+			</a>
+		</div>
 	{/if}
 </PageHeader>
+
+{#if data.budget}
+	<dialog
+		bind:this={moveDialog}
+		aria-labelledby="move-title"
+		class="mx-auto my-auto max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-card bg-surface-container-lowest p-6 shadow-2xl backdrop:bg-inverse-surface/40"
+	>
+		<div class="mb-4 flex items-start justify-between gap-3">
+			<div>
+				<h2 id="move-title" class="text-headline-md">{m.budgets_move_title()}</h2>
+				<p class="text-body-sm text-on-surface-variant">{m.budgets_move_intro()}</p>
+			</div>
+			<button
+				type="button"
+				onclick={() => moveDialog?.close()}
+				aria-label={m.budgets_move_cancel()}
+				class="flex size-9 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low"
+			>
+				<IconClose class="size-5" aria-hidden="true" />
+			</button>
+		</div>
+		<form
+			method="POST"
+			action="?/move"
+			class="space-y-4"
+			use:enhance={() => {
+				moving = true;
+				return async ({ result, update }) => {
+					if (result.type === 'success') {
+						toast(m.budgets_moved_toast());
+						moveDialog?.close();
+					}
+					await update();
+					moving = false;
+				};
+			}}
+		>
+			{#if moveError}<FormError message={moveErrors[moveError]()} />{/if}
+			<div class="grid gap-4 sm:grid-cols-2">
+				<label class="block space-y-1">
+					<span class="text-label-lg">{m.budgets_move_from()}</span>
+					<Select
+						name="from"
+						items={envelopeItems}
+						value={[...envelopes].sort((a, b) => b.remainingMinor - a.remainingMinor)[0]
+							?.categoryId ?? ''}
+					/>
+				</label>
+				<label class="block space-y-1">
+					<span class="text-label-lg">{m.budgets_move_to()}</span>
+					<Select
+						name="to"
+						items={envelopeItems}
+						value={[...envelopes].sort((a, b) => a.remainingMinor - b.remainingMinor)[0]
+							?.categoryId ?? ''}
+					/>
+				</label>
+			</div>
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.budgets_move_amount()}</span>
+				<input
+					name="amount"
+					required
+					inputmode="decimal"
+					autocomplete="off"
+					use:amountInput={{ locale: data.locale, currency }}
+					class="w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface tabular-nums focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container"
+				/>
+			</label>
+			<label class="block space-y-1">
+				<span class="text-label-lg">{m.budgets_move_note()}</span>
+				<input
+					name="note"
+					maxlength="120"
+					placeholder={m.budgets_move_note_placeholder()}
+					class="w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container"
+				/>
+			</label>
+			<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+				<button
+					type="button"
+					class="rounded-2xl px-6 py-3 text-label-lg text-on-surface-variant hover:bg-surface-container-low"
+					onclick={() => moveDialog?.close()}
+				>
+					{m.budgets_move_cancel()}
+				</button>
+				<button
+					type="submit"
+					disabled={moving}
+					class="rounded-2xl bg-primary-container px-6 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 disabled:opacity-60"
+				>
+					{m.budgets_move_save()}
+				</button>
+			</div>
+		</form>
+	</dialog>
+{/if}
 
 {#if !data.budget || !progress}
 	<section class="flex max-w-xl flex-col items-start gap-4 card">
@@ -282,6 +429,58 @@
 						</li>
 					{/each}
 				</ul>
+			</section>
+
+			<section class="card" aria-labelledby="history-title">
+				<h2 id="history-title" class="text-title-lg flex items-center gap-2">
+					<IconHistory class="size-5 text-primary" aria-hidden="true" />{m.budgets_history()}
+				</h2>
+				<p class="mb-3 text-body-sm text-on-surface-variant">{m.budgets_history_intro()}</p>
+				{#if (data.transfers ?? []).length === 0}
+					<p class="text-body-md text-on-surface-variant">{m.budgets_history_empty()}</p>
+				{:else}
+					<ul class="divide-y divide-surface-container">
+						{#each data.transfers ?? [] as transfer (transfer.id)}
+							<li class="flex items-center gap-3 py-2.5">
+								<IconMove class="size-5 shrink-0 text-on-surface-variant" aria-hidden="true" />
+								<div class="min-w-0 flex-1">
+									<p class="truncate text-label-lg">
+										{envelopeName(transfer.fromCategoryId)} → {envelopeName(transfer.toCategoryId)}
+									</p>
+									<p class="truncate text-body-sm text-on-surface-variant">
+										{timeFormat.format(new Date(transfer.createdAt))}{transfer.note
+											? ` · ${transfer.note}`
+											: ''}
+									</p>
+								</div>
+								<span class="shrink-0 font-display text-label-lg tabular-nums">
+									{money(transfer.amountMinor)}
+								</span>
+								<form
+									method="POST"
+									action="?/undoMove"
+									use:enhance={() =>
+										async ({ result, update }) => {
+											if (result.type === 'success') toast(m.budgets_undone());
+											await update();
+										}}
+								>
+									<input type="hidden" name="id" value={transfer.id} />
+									<button
+										type="submit"
+										class="rounded-xl px-2 py-1 text-label-md text-primary hover:bg-primary-fixed"
+										aria-label={m.budgets_history_undo_label({
+											from: envelopeName(transfer.fromCategoryId),
+											to: envelopeName(transfer.toCategoryId)
+										})}
+									>
+										{m.budgets_history_undo()}
+									</button>
+								</form>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</section>
 
 			<p class="px-2 text-body-sm text-on-surface-variant">

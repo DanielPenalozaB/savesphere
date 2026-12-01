@@ -74,6 +74,47 @@ export const budgetLimits = pgTable(
 	]
 );
 
+/**
+ * Money moved between two envelopes of a budget for one month ("reasignación"): the source's
+ * limit that month goes down by the amount, the target's goes up. Undone by deleting it.
+ */
+export const budgetTransfers = pgTable(
+	'budget_transfers',
+	{
+		id: pk(),
+		userId: uuid('user_id').notNull(),
+		budgetId: uuid('budget_id').notNull(),
+		fromCategoryId: uuid('from_category_id').notNull(),
+		toCategoryId: uuid('to_category_id').notNull(),
+		amountMinor: minor('amount_minor').notNull(),
+		/** The month it applies to, "2026-11". */
+		month: text('month').notNull(),
+		note: text('note'),
+		createdAt: createdAt()
+	},
+	(t) => [
+		foreignKey({
+			name: 'budget_transfers_budget_fk',
+			columns: [t.userId, t.budgetId],
+			foreignColumns: [budgets.userId, budgets.id]
+		}).onDelete('cascade'),
+		foreignKey({
+			name: 'budget_transfers_from_fk',
+			columns: [t.userId, t.fromCategoryId],
+			foreignColumns: [categories.userId, categories.id]
+		}),
+		foreignKey({
+			name: 'budget_transfers_to_fk',
+			columns: [t.userId, t.toCategoryId],
+			foreignColumns: [categories.userId, categories.id]
+		}),
+		check('budget_transfers_amount_check', sql`${t.amountMinor} > 0`),
+		check('budget_transfers_distinct_check', sql`${t.fromCategoryId} <> ${t.toCategoryId}`),
+		check('budget_transfers_month_check', sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+		index('budget_transfers_budget_month_idx').on(t.budgetId, t.month)
+	]
+);
+
 export const goals = pgTable(
 	'goals',
 	{

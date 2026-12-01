@@ -10,8 +10,10 @@ import {
 	Query
 } from '@nestjs/common';
 import {
+	latestPayslipQuerySchema,
 	payslipYearQuerySchema,
 	putPayslipSchema,
+	type LatestPayslipQuery,
 	type Payslip,
 	type PayslipYear,
 	type PayslipYearQuery,
@@ -55,8 +57,11 @@ export class PayrollController {
 
 	/** The newest payslip, to start the next one from a copy. */
 	@Get('payslips/latest')
-	latest(@CurrentUser() user: AuthUser): Promise<Payslip | null> {
-		return this.payroll.latest(user.id);
+	latest(
+		@CurrentUser() user: AuthUser,
+		@Query(new ZodValidationPipe(latestPayslipQuerySchema)) query: LatestPayslipQuery
+	): Promise<Payslip | null> {
+		return this.payroll.latest(user.id, query.categoryId);
 	}
 
 	@Get('payslips/year')

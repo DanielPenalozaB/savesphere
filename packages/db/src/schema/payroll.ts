@@ -66,3 +66,31 @@ export const payslipLines = pgTable(
 		index('payslip_lines_payslip_idx').on(t.payslipId)
 	]
 );
+
+/**
+ * What an expense bought, line by line (a receipt's detail): for the record, it doesn't change
+ * the movement or its category. Each line stores its total: quantity × unit price.
+ */
+export const transactionItems = pgTable(
+	'transaction_items',
+	{
+		id: pk(),
+		userId: uuid('user_id').notNull(),
+		transactionId: uuid('transaction_id').notNull(),
+		label: text('label').notNull(),
+		quantity: integer('quantity'),
+		amountMinor: minor('amount_minor').notNull(),
+		/** Order on the receipt. */
+		position: integer('position').notNull()
+	},
+	(t) => [
+		foreignKey({
+			name: 'transaction_items_transaction_fk',
+			columns: [t.userId, t.transactionId],
+			foreignColumns: [transactions.userId, transactions.id]
+		}).onDelete('cascade'),
+		check('transaction_items_amount_check', sql`${t.amountMinor} > 0`),
+		check('transaction_items_quantity_check', sql`${t.quantity} IS NULL OR ${t.quantity} > 0`),
+		index('transaction_items_transaction_idx').on(t.transactionId)
+	]
+);

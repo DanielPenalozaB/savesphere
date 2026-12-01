@@ -5,19 +5,23 @@ import {
 	type BudgetLimitInput,
 	type BudgetSpending,
 	type BudgetSpendingQuery,
+	type BudgetTransfer,
 	type CreateBudgetInput,
+	type CreateBudgetTransferInput,
 	type UpdateBudgetInput
 } from '@savesphere/contracts';
 import {
 	accounts,
 	budgetLimits,
+	budgetTransfers,
 	budgets,
 	categories,
 	transactionEntries,
 	transactions,
 	type Database
 } from '@savesphere/db';
-import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { effectiveLimits } from '@savesphere/core';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { AppError } from '../common/app-error.js';
 import { toSafeNumber } from '../common/iso.js';
 import { DB } from '../database/database.module.js';
@@ -198,6 +202,102 @@ export class BudgetsService {
 		if (found.length !== new Set(ids).size)
 			throw AppError.validation('Envelopes need active expense categories');
 	}
+
+	/** The moves between envelopes for a month, newest first. */
+	async transfers(userId: string, budgetId: string, month: string): Promise<BudgetTransfer[]> {
+		await this.requireBudget(userId, budgetId);
+		const rows = await this.db
+			.select()
+			.from(budgetTransfers)
+			.where(
+				and(
+					eq(budgetTransfers.userId, userId),
+					eq(budgetTransfers.budgetId, budgetId),
+					eq(budgetTransfers.month, month)
+				)
+			)
+			.orderBy(desc(budgetTransfers.createdAt));
+		return rows.map(toTransferDto);
+	}
+
+	/**
+	 * Moves part of an envelope's limit to another for a month. Both must be envelopes of the
+	 * budget, and the source can't give more than its limit that month after earlier moves.
+	 */
+	async createTransfer(
+		userId: string,
+		budgetId: string,
+		input: CreateBudgetTransferInput
+	): Promise<BudgetTransfer> {
+		return this.db.transaction(async (tx) => {
+			// Serializes moves on this budget, so two at once can't overdraw an envelope.
+			const [budget] = await tx
+				.select({ id: budgets.id })
+				.from(budgets)
+				.where(and(eq(budgets.userId, userId), eq(budgets.id, budgetId)))
+				.for('update');
+			if (!budget) throw AppError.notFound('Budget');
+			const limits = await tx
+				.select({ categoryId: budgetLimits.categoryId, limitMinor: budgetLimits.limitMinor })
+				.from(budgetLimits)
+				.where(and(eq(budgetLimits.userId, userId), eq(budgetLimits.budgetId, budgetId)));
+			const ids = new Set(limits.map((limit) => limit.categoryId));
+			if (!ids.has(input.fromCategoryId) || !ids.has(input.toCategoryId)) {
+				throw AppError.validation('Both must be envelopes of this budget');
+			}
+			const earlier = await tx
+				.select({
+					fromCategoryId: budgetTransfers.fromCategoryId,
+					toCategoryId: budgetTransfers.toCategoryId,
+					amountMinor: budgetTransfers.amountMinor
+				})
+				.from(budgetTransfers)
+				.where(and(eq(budgetTransfers.budgetId, budgetId), eq(budgetTransfers.month, input.month)));
+			const available = effectiveLimits(
+				limits.map((limit) => ({ ...limit, limitMinor: toSafeNumber(limit.limitMinor) })),
+				earlier.map((t) => ({ ...t, amountMinor: toSafeNumber(t.amountMinor) }))
+			).get(input.fromCategoryId)!;
+			if (input.amountMinor > available) {
+				throw AppError.validation("You can't move more than the envelope has this month");
+			}
+			const [row] = await tx
+				.insert(budgetTransfers)
+				.values({
+					userId,
+					budgetId,
+					fromCategoryId: input.fromCategoryId,
+					toCategoryId: input.toCategoryId,
+					amountMinor: BigInt(input.amountMinor),
+					month: input.month,
+					note: input.note || null
+				})
+				.returning();
+			return toTransferDto(row!);
+		});
+	}
+
+	/** Undoes a move. */
+	async removeTransfer(userId: string, budgetId: string, transferId: string): Promise<void> {
+		const deleted = await this.db
+			.delete(budgetTransfers)
+			.where(
+				and(
+					eq(budgetTransfers.userId, userId),
+					eq(budgetTransfers.budgetId, budgetId),
+					eq(budgetTransfers.id, transferId)
+				)
+			)
+			.returning({ id: budgetTransfers.id });
+		if (deleted.length === 0) throw AppError.notFound('Transfer');
+	}
+
+	private async requireBudget(userId: string, budgetId: string): Promise<void> {
+		const [budget] = await this.db
+			.select({ id: budgets.id })
+			.from(budgets)
+			.where(and(eq(budgets.userId, userId), eq(budgets.id, budgetId)));
+		if (!budget) throw AppError.notFound('Budget');
+	}
 }
 
 /** Applies the schema defaults (e.g. the alert threshold) to already-validated input. */
@@ -240,6 +340,18 @@ function toDto(row: BudgetRow, limits: LimitRow[]): Budget {
 			bucket: limit.bucket,
 			alertThresholdPct: limit.alertThresholdPct
 		})),
+		createdAt: row.createdAt.toISOString()
+	};
+}
+
+function toTransferDto(row: typeof budgetTransfers.$inferSelect): BudgetTransfer {
+	return {
+		id: row.id,
+		fromCategoryId: row.fromCategoryId,
+		toCategoryId: row.toCategoryId,
+		amountMinor: toSafeNumber(row.amountMinor),
+		month: row.month,
+		note: row.note,
 		createdAt: row.createdAt.toISOString()
 	};
 }

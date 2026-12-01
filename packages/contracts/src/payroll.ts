@@ -51,6 +51,10 @@ export const payslipSchema = z.object({
 });
 export type Payslip = z.infer<typeof payslipSchema>;
 
+/** Only the newest payslip of an income in this category (to copy it onto a similar one). */
+export const latestPayslipQuerySchema = z.object({ categoryId: id.optional() });
+export type LatestPayslipQuery = z.infer<typeof latestPayslipQuerySchema>;
+
 export const payslipYearQuerySchema = z.object({
 	year: z.coerce.number().int().min(2000).max(2100)
 });

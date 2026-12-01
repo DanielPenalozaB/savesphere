@@ -8,6 +8,7 @@ const base: EnvelopeView = {
 	categoryId: '00000000-0000-7000-8000-000000000001',
 	bucket: 'wants',
 	limitMinor: 60_000_000,
+	movedMinor: 0,
 	spentMinor: 31_000_000,
 	remainingMinor: 29_000_000,
 	usedPermille: 516,
@@ -26,6 +27,11 @@ function renderCard(envelope: Partial<EnvelopeView>) {
 }
 
 describe('EnvelopeCard', () => {
+	it('says how much was moved into or out of it this month', async () => {
+		renderCard({ movedMinor: 5_000_000 });
+		await expect.element(page.getByText('+$50,000 moved')).toBeVisible();
+	});
+
 	it('shows spending against the limit, the pace and what is left', async () => {
 		renderCard({});
 		await expect.element(page.getByRole('heading', { name: 'Dining out' })).toBeVisible();

@@ -21,6 +21,8 @@ export interface TransactionView {
 	editable: boolean;
 	/** Income can carry a payslip ("desprendible") breaking it down. */
 	payslip: 'none' | 'available' | 'present';
+	/** An expense can carry its detail (what was bought). */
+	items: 'none' | 'available' | 'present';
 }
 
 /** Turns a ledger transaction (header + entries) into what a list row shows. */
@@ -44,7 +46,12 @@ export function describeTransaction(
 			? 'none'
 			: tx.hasPayslip
 				? 'present'
-				: 'available') as TransactionView['payslip']
+				: 'available') as TransactionView['payslip'],
+		items: (tx.kind !== 'expense'
+			? 'none'
+			: tx.hasItems
+				? 'present'
+				: 'available') as TransactionView['items']
 	};
 
 	if (tx.kind === 'transfer') {

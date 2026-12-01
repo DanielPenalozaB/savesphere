@@ -118,6 +118,14 @@ describe('payslips', () => {
 
 		const latest = await agent.get('/api/payslips/latest').expect(200);
 		expect(latest.body.data.period).toBe('2026-12');
+		// Only from incomes in the same category.
+		expect(
+			(await agent.get(`/api/payslips/latest?categoryId=${first.income}`).expect(200)).body.data
+				.period
+		).toBe('2026-12');
+		expect(
+			(await agent.get(`/api/payslips/latest?categoryId=${first.expense}`).expect(200)).body.data
+		).toBeNull();
 
 		const year = (await agent.get('/api/payslips/year?year=2026').expect(200)).body.data;
 		expect(year.totals).toHaveLength(1);
