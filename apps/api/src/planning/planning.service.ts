@@ -1,16 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { isDebtKind, minorUnitOf, type Projection } from '@savesphere/contracts';
+import {
+	isDebtKind,
+	minorUnitOf,
+	type Projection,
+	type PurchaseSimulation as PurchaseSimulationDto,
+	type SimulatePurchaseInput
+} from '@savesphere/contracts';
 import {
 	addDays,
 	cashFlowHistory,
 	defaultCushionMinor,
 	lastPayday,
 	projectCashFlow,
+	simulatePurchase,
 	type CashFlowPoint,
 	type DatedCashFlowEvent,
 	type ReceivedIncome
 } from '@savesphere/core';
 import {
+	accountTerms,
 	categories,
 	transactionEntries,
 	transactions,
@@ -25,6 +33,9 @@ import { DB } from '../database/database.module.js';
 import { RecurringService } from '../recurring/recurring.service.js';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
+/** The simulator searches the same 60 days as the projection, and looks 30 more past them. */
+const SEARCH_DAYS = 60;
+const SIMULATION_DAYS = 90;
 
 /** Looks ahead: how available money moves with recurring income and expenses. */
 @Injectable()
@@ -36,6 +47,87 @@ export class PlanningService {
 	) {}
 
 	async projection(userId: string, today = todayUtc(), days = 60): Promise<Projection> {
+		const ctx = await this.context(userId, today);
+		const { settings, currency, available, startMinor, flows, pending } = ctx;
+		const { points, lowest } = projectCashFlow({ today, days, startMinor, flows, pending });
+
+		const payday = lastPayday(
+			flows,
+			today,
+			await this.receivedIncome(userId, [...available], settings.timezone, today, flows)
+		);
+		const history = payday
+			? await this.history(userId, [...available], settings.timezone, payday, today, startMinor)
+			: [];
+
+		return {
+			currency,
+			today,
+			startMinor,
+			cushionMinor: ctx.cushionMinor,
+			cushionIsDefault: settings.cushion === null,
+			monthlyIncomeMinor: ctx.monthlyIncomeMinor,
+			monthlyExpensesMinor: ctx.monthlyExpensesMinor,
+			points,
+			lowest,
+			lastPayday: payday,
+			history,
+			onDebtCount: ctx.onDebtCount
+		};
+	}
+
+	/**
+	 * "Can I afford it?": the purchase on the projection, with a verdict from rules (no AI, nothing
+	 * saved). Paid with a card, its money leaves on the paydays after it, when the card is paid.
+	 */
+	async simulate(userId: string, input: SimulatePurchaseInput): Promise<PurchaseSimulationDto> {
+		const today = input.today ?? todayUtc();
+		const ctx = await this.context(userId, today);
+		const account = ctx.accounts.find((a) => a.id === input.accountId && !a.archivedAt);
+		if (!account) throw AppError.notFound('Account');
+		if (account.currency !== ctx.currency) {
+			throw AppError.validation('The account must be in your base currency');
+		}
+		if (input.on < today) throw AppError.validation('The purchase date cannot be in the past');
+		const onCredit = isDebtKind(account.kind);
+		const [terms] = onCredit
+			? await this.db
+					.select({ rate: accountTerms.annualRatePpm, dueDay: accountTerms.paymentDueDay })
+					.from(accountTerms)
+					.where(and(eq(accountTerms.userId, userId), eq(accountTerms.accountId, account.id)))
+			: [];
+		const annualRatePpm = input.annualRatePpm ?? terms?.rate ?? 0;
+
+		const result = simulatePurchase({
+			today,
+			days: SIMULATION_DAYS,
+			searchDays: SEARCH_DAYS,
+			startMinor: ctx.startMinor,
+			flows: ctx.flows,
+			pending: ctx.pending,
+			cushionMinor: ctx.cushionMinor,
+			priceMinor: input.priceMinor,
+			on: input.on,
+			installments: input.installments,
+			onCredit,
+			annualRatePpm,
+			dueDay: terms?.dueDay ?? null,
+			label: input.itemName
+		});
+		return {
+			currency: ctx.currency,
+			today,
+			cushionMinor: ctx.cushionMinor,
+			onCredit,
+			annualRatePpm: input.installments > 1 ? annualRatePpm : 0,
+			...result,
+			// The chart shows the same days as the projection.
+			points: result.points.slice(0, SEARCH_DAYS + 1)
+		};
+	}
+
+	/** What the projection and the simulator start from: balances, recurring items, cushion. */
+	private async context(userId: string, today: string) {
 		const [settings] = await this.db
 			.select({
 				currency: userSettings.baseCurrency,
@@ -85,44 +177,28 @@ export class PlanningService {
 				schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
 				except: item.handledAhead
 			}));
-		const { points, lowest } = projectCashFlow({
-			today,
-			days,
-			startMinor,
-			flows,
-			pending: due
-				.filter((d) => available.has(d.accountId))
-				.map((d) => ({
-					id: d.recurringId,
-					label: d.description,
-					amountMinor: signed(d.kind, d.amountMinor)
-				}))
-		});
-
-		const payday = lastPayday(
-			flows,
-			today,
-			await this.receivedIncome(userId, [...available], settings.timezone, today, flows)
-		);
-		const history = payday
-			? await this.history(userId, [...available], settings.timezone, payday, today, startMinor)
-			: [];
+		const pending = due
+			.filter((d) => available.has(d.accountId))
+			.map((d) => ({
+				id: d.recurringId,
+				label: d.description,
+				amountMinor: signed(d.kind, d.amountMinor)
+			}));
 
 		return {
+			settings,
 			currency,
-			today,
+			accounts,
+			available,
 			startMinor,
+			flows,
+			pending,
+			monthlyExpensesMinor,
+			monthlyIncomeMinor: monthly('income'),
 			cushionMinor:
 				settings.cushion !== null
 					? toSafeNumber(settings.cushion)
 					: defaultCushionMinor(monthlyExpensesMinor, minorUnitOf(currency)),
-			cushionIsDefault: settings.cushion === null,
-			monthlyIncomeMinor: monthly('income'),
-			monthlyExpensesMinor,
-			points,
-			lowest,
-			lastPayday: payday,
-			history,
 			onDebtCount: active.filter((i) => i.kind === 'expense' && debtIds.has(i.accountId)).length
 		};
 	}

@@ -4,6 +4,7 @@
 	import IconLow from '~icons/material-symbols/trending-down';
 	import IconGoals from '~icons/material-symbols/flag-outline';
 	import IconChart from '~icons/material-symbols/show-chart';
+	import IconCalculator from '~icons/material-symbols/calculate-outline';
 	import IconCard from '~icons/material-symbols/credit-card-outline';
 	import IconWarning from '~icons/material-symbols/warning-outline';
 	import IconUp from '~icons/material-symbols/arrow-upward';
@@ -17,6 +18,7 @@
 	import KpiCard from '#lib/components/ledger/kpi-card.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import CashFlowChart from '#lib/components/planning/cash-flow-chart.svelte';
+	import PurchaseSimulator from '#lib/components/planning/purchase-simulator.svelte';
 	import { formatMoney } from '#lib/money.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { plural } from '#lib/plural.ts';
@@ -60,6 +62,16 @@
 		[...(showHistory ? p.history : []), ...p.points].filter((point) => point.events.length > 0)
 	);
 
+	/** The last "Can I afford it?" result, until it's cleared. */
+	const purchase = $derived(form && 'purchase' in form ? form : null);
+	// Raw: a proxy would never be the same object as `form`.
+	let cleared = $state.raw<object | null>(null);
+	const simulation = $derived(
+		purchase && purchase !== cleared && 'simulation' in purchase ? purchase.simulation : null
+	);
+
+	let simulatorRef = $state<{ open: () => void } | null>(null);
+
 	let editing = $state(false);
 	let busy = $state(false);
 
@@ -74,7 +86,15 @@
 	<title>{m.nav_planning()} · {m.app_name()}</title>
 </svelte:head>
 
-<PageHeader title={m.planning_title()} intro={m.planning_intro()} />
+<PageHeader title={m.planning_title()} intro={m.planning_intro()}>
+	<button
+		type="button"
+		class="inline-flex items-center gap-2 self-start rounded-2xl bg-primary-container px-5 py-3 text-title-sm text-on-primary shadow-lg shadow-primary-container/25 transition hover:brightness-105 md:self-auto"
+		onclick={() => simulatorRef?.open()}
+	>
+		<IconCalculator class="size-5" aria-hidden="true" />{m.planning_sim_title()}
+	</button>
+</PageHeader>
 
 <div class="mb-4 grid grid-cols-2 gap-3 md:mb-6 md:gap-4 xl:grid-cols-4">
 	<KpiCard
@@ -104,6 +124,23 @@
 		{plural(data.goals.length, m.planning_kpi_goals_one, m.planning_kpi_goals_hint)}
 	</KpiCard>
 </div>
+
+{#snippet simulator()}
+	<PurchaseSimulator
+		accounts={data.accounts}
+		categories={data.categories}
+		locale={data.locale}
+		today={p.today}
+		values={purchase?.purchase}
+		error={purchase && 'purchaseError' in purchase ? purchase.purchaseError : null}
+		{simulation}
+		envelope={purchase && 'envelope' in purchase ? purchase.envelope : null}
+		priceMinor={purchase && 'priceMinor' in purchase ? purchase.priceMinor : null}
+		onclear={() => (cleared = purchase)}
+		bind:this={simulatorRef}
+		cardRates={data.cardRates}
+	/>
+{/snippet}
 
 <section class="card" aria-labelledby="projection-title">
 	<header class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -221,6 +258,8 @@
 		</div>
 	</header>
 
+	{@render simulator()}
+
 	{#if belowCushion}
 		<p
 			class="mb-4 flex items-start gap-2 rounded-2xl bg-error-container px-4 py-3 text-body-md text-on-error-container"
@@ -236,6 +275,7 @@
 	<CashFlowChart
 		points={p.points}
 		history={showHistory ? p.history : []}
+		simulated={simulation?.points}
 		cushionMinor={p.cushionMinor}
 		lowest={p.lowest}
 		currency={p.currency}

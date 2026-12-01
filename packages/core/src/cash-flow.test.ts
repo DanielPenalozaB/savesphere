@@ -123,6 +123,26 @@ describe('lastPayday', () => {
 		).toBe('2026-11-28');
 	});
 
+	it('counts a payment recorded just before the item started, only if it was recorded', () => {
+		const lastFriday = {
+			...salary(1),
+			id: 'payroll',
+			schedule: {
+				cadence: {
+					frequency: 'monthly' as const,
+					interval: 1,
+					weekday: 5,
+					weekOfMonth: -1 as const
+				},
+				startsOn: '2026-11-28'
+			}
+		};
+		expect(
+			lastPayday([lastFriday], '2026-11-30', [{ flowId: 'payroll', date: '2026-11-27' }])
+		).toBe('2026-11-27');
+		expect(lastPayday([lastFriday], '2026-11-30')).toBeNull();
+	});
+
 	it('ignores expenses, and income outside the look-back window', () => {
 		const rent = { id: 'rent', label: 'Rent', amountMinor: -500, schedule: monthly(1) };
 		expect(lastPayday([rent], '2026-11-29')).toBeNull();

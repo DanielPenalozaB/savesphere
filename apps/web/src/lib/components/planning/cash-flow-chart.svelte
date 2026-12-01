@@ -13,13 +13,23 @@
 	interface Props {
 		points: Projection['points'];
 		history?: Projection['history'];
+		/** The projection with a simulated purchase: a dashed line from today on. */
+		simulated?: Projection['points'] | null;
 		cushionMinor: number;
 		lowest: Projection['lowest'];
 		currency: string;
 		locale: string;
 	}
 
-	let { points: projected, history = [], cushionMinor, lowest, currency, locale }: Props = $props();
+	let {
+		points: projected,
+		history = [],
+		simulated = null,
+		cushionMinor,
+		lowest,
+		currency,
+		locale
+	}: Props = $props();
 
 	const points = $derived([...history, ...projected]);
 	/** Where today (and the projection) starts. */
@@ -34,7 +44,11 @@
 	const plotHeight = HEIGHT - PAD.top - PAD.bottom;
 
 	const domain = $derived.by(() => {
-		const values = [...points.map((p) => p.balanceMinor), cushionMinor];
+		const values = [
+			...points.map((p) => p.balanceMinor),
+			...(simulated ?? []).map((p) => p.balanceMinor),
+			cushionMinor
+		];
 		const min = Math.min(...values);
 		const max = Math.max(...values);
 		const pad = (max - min) * 0.12 || Math.abs(max) * 0.12 || 1;
@@ -57,6 +71,19 @@
 	/** What happened: up to today's balance. */
 	const past = $derived(todayIndex > 0 ? steps(0, todayIndex) : '');
 	const line = $derived(steps(todayIndex, points.length - 1));
+	/** The simulated purchase, aligned with the projection (it starts today). */
+	const simulatedLine = $derived(
+		simulated
+			? simulated
+					.slice(0, points.length - todayIndex)
+					.map((point, k) =>
+						k === 0
+							? `M${x(todayIndex)},${y(point.balanceMinor)}`
+							: `H${x(todayIndex + k)}V${y(point.balanceMinor)}`
+					)
+					.join('')
+			: ''
+	);
 	const area = $derived(
 		`${steps(0, points.length - 1)}H${x(points.length - 1)}V${PAD.top + plotHeight}H${x(0)}Z`
 	);
@@ -215,6 +242,15 @@
 				{m.planning_chart_today()}
 			</text>
 		{/if}
+		{#if simulatedLine}
+			<path
+				d={simulatedLine}
+				class="fill-none stroke-error"
+				stroke-width="2"
+				stroke-dasharray="5 4"
+				stroke-linejoin="round"
+			/>
+		{/if}
 		<path
 			d={line}
 			class="fill-none stroke-primary-container"
@@ -304,15 +340,23 @@
 	{/if}
 </div>
 
-{#if history.length > 0}
+{#if history.length > 0 || simulated}
 	<p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-on-surface-variant">
-		<span class="flex items-center gap-2">
-			<span class="h-0.5 w-4 rounded-full bg-on-surface-variant" aria-hidden="true"></span>
-			{m.planning_legend_actual()}
-		</span>
+		{#if history.length > 0}
+			<span class="flex items-center gap-2">
+				<span class="h-0.5 w-4 rounded-full bg-on-surface-variant" aria-hidden="true"></span>
+				{m.planning_legend_actual()}
+			</span>
+		{/if}
 		<span class="flex items-center gap-2">
 			<span class="h-0.5 w-4 rounded-full bg-primary-container" aria-hidden="true"></span>
 			{m.planning_legend_projected()}
 		</span>
+		{#if simulated}
+			<span class="flex items-center gap-2">
+				<span class="w-4 border-t-2 border-dashed border-error" aria-hidden="true"></span>
+				{m.planning_sim_legend()}
+			</span>
+		{/if}
 	</p>
 {/if}

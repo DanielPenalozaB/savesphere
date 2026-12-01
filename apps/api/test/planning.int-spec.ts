@@ -213,6 +213,134 @@ describe('planning projection', () => {
 		expect(res.body.data).toMatchObject({ lastPayday: null, history: [] });
 	});
 
+	describe('purchase simulator', () => {
+		async function withIncome(agent: Agent) {
+			const ids = await setup(agent);
+			await ids.item({
+				kind: 'expense',
+				description: 'Gym',
+				amountMinor: 10_000_000,
+				accountId: ids.checking,
+				categoryId: ids.expense
+			});
+			await ids.item({
+				kind: 'income',
+				description: 'Freelance',
+				amountMinor: 50_000_000,
+				accountId: ids.checking,
+				categoryId: ids.income
+			});
+			await agent.patch('/api/me/settings').send({ cushionMinor: 50_000_000 }).expect(200);
+			return ids;
+		}
+		const simulate = (agent: Agent, body: Record<string, unknown>) =>
+			agent.post('/api/planning/simulate').send({ today, on: today, itemName: 'TV', ...body });
+
+		it('says yes, wait for a later day, or how many payments make it fit', async () => {
+			const { agent } = await signUp(t.app);
+			const { checking } = await withIncome(agent);
+
+			// 3.000.000 + 400.000 today (pending dates) − 2.500.000 stays above the 500.000 cushion.
+			const yes = await simulate(agent, { priceMinor: 250_000_000, accountId: checking }).expect(
+				200
+			);
+			expect(yes.body.data).toMatchObject({
+				currency: 'COP',
+				verdict: 'affordable',
+				onCredit: false,
+				payments: [{ date: today, amountMinor: 250_000_000 }]
+			});
+			expect(yes.body.data.points).toHaveLength(61);
+			expect(yes.body.data.points[0].balanceMinor).toBe(90_000_000);
+
+			// 3.000.000 would leave 400.000 until next week's income.
+			const wait = await simulate(agent, { priceMinor: 300_000_000, accountId: checking }).expect(
+				200
+			);
+			expect(wait.body.data).toMatchObject({
+				verdict: 'wait',
+				recommendedOn: addDays(today, 7),
+				alternativeInstallments: 2
+			});
+
+			const never = await simulate(agent, {
+				priceMinor: 99_000_000_000,
+				accountId: checking
+			}).expect(200);
+			expect(never.body.data).toMatchObject({ verdict: 'not_recommended', recommendedOn: null });
+		});
+
+		it('pays a card purchase on the next paydays', async () => {
+			const { agent } = await signUp(t.app);
+			const { card } = await withIncome(agent);
+			const res = await simulate(agent, {
+				priceMinor: 60_000_000,
+				accountId: card,
+				installments: 2
+			}).expect(200);
+			expect(res.body.data).toMatchObject({
+				onCredit: true,
+				verdict: 'affordable',
+				payments: [
+					{ date: addDays(today, 7), amountMinor: 30_000_000 },
+					{ date: addDays(today, 14), amountMinor: 30_000_000 }
+				]
+			});
+		});
+
+		it('adds the card interest on several payments, on its payment day', async () => {
+			const { agent } = await signUp(t.app);
+			const { card } = await withIncome(agent);
+			await agent
+				.put(`/api/accounts/${card}/terms`)
+				.send({ annualRatePpm: 280_100, paymentDueDay: 2 })
+				.expect(200);
+			const res = await simulate(agent, {
+				priceMinor: 120_000_000,
+				accountId: card,
+				installments: 3,
+				on: '2026-12-10',
+				today: '2026-12-10'
+			}).expect(200);
+			expect(res.body.data).toMatchObject({ annualRatePpm: 280_100, interestMinor: 5_024_064 });
+			expect(res.body.data.payments.map((p: { date: string }) => p.date)).toEqual([
+				'2027-01-02',
+				'2027-02-02',
+				'2027-03-02'
+			]);
+
+			// An interest-free promotion; and one payment never pays interest.
+			const promo = await simulate(agent, {
+				priceMinor: 120_000_000,
+				accountId: card,
+				installments: 3,
+				annualRatePpm: 0
+			}).expect(200);
+			expect(promo.body.data).toMatchObject({ annualRatePpm: 0, interestMinor: 0 });
+			const once = await simulate(agent, { priceMinor: 120_000_000, accountId: card }).expect(200);
+			expect(once.body.data).toMatchObject({ annualRatePpm: 0, interestMinor: 0 });
+		});
+
+		it('rejects another currency, a past date and accounts that are not yours', async () => {
+			const { agent } = await signUp(t.app);
+			const { checking } = await withIncome(agent);
+			const usd = (
+				await agent
+					.post('/api/accounts')
+					.send({ name: 'Dólares', kind: 'savings', currency: 'USD' })
+					.expect(201)
+			).body.data.id as string;
+			await simulate(agent, { priceMinor: 1, accountId: usd }).expect(422);
+			await simulate(agent, { priceMinor: 1, accountId: checking, on: addDays(today, -1) }).expect(
+				422
+			);
+			const other = await signUp(t.app);
+			await other.agent.patch('/api/me/settings').send({ baseCurrency: 'COP' }).expect(200);
+			await simulate(other.agent, { priceMinor: 1, accountId: checking }).expect(404);
+			await simulate(agent, { priceMinor: 0, accountId: checking }).expect(422);
+		});
+	});
+
 	it('rejects a horizon out of range', async () => {
 		const { agent } = await signUp(t.app);
 		await agent.get('/api/planning/projection?days=500').expect(422);
