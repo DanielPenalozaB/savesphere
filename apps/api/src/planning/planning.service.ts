@@ -4,6 +4,7 @@ import {
 	minorUnitOf,
 	type Account,
 	type Budget,
+	type DebtPlanDto,
 	type MonthPlan as MonthPlanDto,
 	type Projection,
 	type PurchaseSimulation as PurchaseSimulationDto,
@@ -14,6 +15,9 @@ import {
 	budgetSpending,
 	cashFlowHistory,
 	debtPayments,
+	debtPlan,
+	monthlyFromAnnual,
+	type EnvelopeTransfer,
 	defaultCushionMinor,
 	effectiveLimits,
 	lastPayday,
@@ -29,7 +33,9 @@ import {
 import {
 	accountTerms,
 	accounts,
+	budgetTransfers,
 	categories,
+	debtPlanItems,
 	transactionEntries,
 	transactions,
 	userSettings,
@@ -47,6 +53,8 @@ const todayUtc = () => new Date().toISOString().slice(0, 10);
 /** The simulator searches the same 60 days as the projection, and looks 30 more past them. */
 const SEARCH_DAYS = 60;
 const SIMULATION_DAYS = 90;
+/** How far the debt plan looks: six years, enough for most loans. */
+const DEBT_PLAN_DAYS = 6 * 365;
 
 /** Looks ahead: how available money moves with recurring income and expenses. */
 @Injectable()
@@ -207,6 +215,184 @@ export class PlanningService {
 		};
 	}
 
+	/**
+	 * Getting out of debt: the cards and loans in the plan (new ones with debt join it, smallest
+	 * first and interest-free last) with their progress, and the projection that pays them off.
+	 */
+	async debtPlan(userId: string, today = todayUtc()): Promise<DebtPlanDto> {
+		const ctx = await this.context(userId, today);
+		const debts = await this.debts(userId, ctx);
+		const rows = await this.db.select().from(debtPlanItems).where(eq(debtPlanItems.userId, userId));
+		const joining = debts
+			.filter((d) => d.owedMinor > 0 && !rows.some((r) => r.accountId === d.id))
+			.sort(
+				(a, b) =>
+					Number(a.annualRatePpm === 0) - Number(b.annualRatePpm === 0) || a.owedMinor - b.owedMinor
+			);
+		if (joining.length > 0) {
+			let next = rows.reduce((max, r) => Math.max(max, r.position + 1), 0);
+			rows.push(
+				...(await this.db
+					.insert(debtPlanItems)
+					.values(
+						joining.map((d) => ({
+							userId,
+							accountId: d.id,
+							position: next++,
+							startMinor: BigInt(d.owedMinor),
+							startedOn: today
+						}))
+					)
+					.onConflictDoNothing()
+					.returning())
+			);
+		}
+		const plan = rows
+			.flatMap((row) => {
+				const debt = debts.find((d) => d.id === row.accountId);
+				return debt ? [{ row, debt }] : [];
+			})
+			.sort((a, b) => a.row.position - b.row.position);
+		const owing = plan.filter(({ debt }) => debt.owedMinor > 0);
+		const ids = plan.map(({ debt }) => debt.id);
+
+		// The day each paid-off one reached 0: its last movement.
+		const timezone = ctx.settings.timezone;
+		const day = sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM-DD')`;
+		const settled = plan.filter(({ debt }) => debt.owedMinor <= 0).map(({ debt }) => debt.id);
+		const lastMoves =
+			settled.length === 0
+				? []
+				: await this.db
+						.select({ accountId: transactionEntries.accountId, date: sql<string>`max(${day})` })
+						.from(transactionEntries)
+						.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
+						.where(
+							and(
+								eq(transactionEntries.userId, userId),
+								isNull(transactions.deletedAt),
+								inArray(transactionEntries.accountId, settled)
+							)
+						)
+						.groupBy(transactionEntries.accountId);
+
+		const paid = await this.paidInto(
+			userId,
+			timezone,
+			owing.map(({ debt }) => debt.id),
+			today
+		);
+		const budget = await this.budgetEvents(userId, ctx, today, DEBT_PLAN_DAYS);
+		const cardItems = ctx.active.filter(
+			(item) => item.kind === 'expense' && ids.includes(item.accountId)
+		);
+		const result = debtPlan({
+			today,
+			days: DEBT_PLAN_DAYS,
+			startMinor: ctx.startMinor,
+			cushionMinor: ctx.cushionMinor,
+			flows: ctx.flows,
+			pending: ctx.pending,
+			extra: budget.events,
+			charges: cardItems.map((item) => ({
+				debtId: item.accountId,
+				flow: {
+					id: item.id,
+					label: item.description,
+					amountMinor: -item.amountMinor,
+					schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
+					except: item.handledAhead
+				}
+			})),
+			debts: owing.map(({ debt }) => ({
+				id: debt.id,
+				label: debt.label,
+				owedMinor: debt.owedMinor,
+				monthlyRate: monthlyFromAnnual(debt.annualRatePpm ?? 0),
+				minimumMinor: debt.minimumMinor ?? 0,
+				dueDay: debt.dueDay,
+				prepayable: debt.prepayable,
+				payments: paid.get(debt.id) ?? []
+			}))
+		});
+
+		const views = plan.map(({ row, debt }, position) => {
+			const startMinor = toSafeNumber(row.startMinor);
+			const owedMinor = Math.max(0, debt.owedMinor);
+			const paidMinor = Math.max(0, startMinor - owedMinor);
+			const projected = result.debts.find((d) => d.id === debt.id);
+			return {
+				id: debt.id,
+				name: debt.label,
+				kind: debt.kind,
+				institution: debt.institution,
+				position,
+				owedMinor,
+				startMinor,
+				startedOn: row.startedOn,
+				paidMinor,
+				progressPct: Math.min(100, Math.floor((paidMinor * 100) / startMinor)),
+				annualRatePpm: debt.annualRatePpm,
+				minimumMinor: debt.minimumMinor,
+				dueDay: debt.dueDay,
+				prepayable: debt.prepayable,
+				paidOffOn:
+					debt.owedMinor <= 0
+						? (lastMoves.find((m) => m.accountId === debt.id)?.date ?? row.startedOn)
+						: null,
+				projectedPayoffOn: projected?.payoffOn ?? null,
+				interestMinor: projected?.interestMinor ?? 0,
+				charges: cardItems
+					.filter((item) => item.accountId === debt.id)
+					.map((item) => ({ label: item.description, amountMinor: item.amountMinor }))
+			};
+		});
+		const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+		return {
+			currency: ctx.currency,
+			today,
+			cushionMinor: ctx.cushionMinor,
+			totalOwedMinor: sum(views.map((v) => v.owedMinor)),
+			totalStartMinor: sum(views.map((v) => v.startMinor)),
+			totalPaidMinor: sum(views.map((v) => v.paidMinor)),
+			monthlyMinimumMinor: sum(
+				views.filter((v) => v.owedMinor > 0).map((v) => Math.min(v.minimumMinor ?? 0, v.owedMinor))
+			),
+			debtFreeOn: result.debtFreeOn,
+			interestMinor: result.interestMinor,
+			debts: views,
+			months: result.months,
+			payments: result.payments,
+			missingTerms: views
+				.filter((v) => v.owedMinor > 0 && v.minimumMinor === null && v.annualRatePpm === null)
+				.map((v) => v.name)
+		};
+	}
+
+	/** Sets the plan's order; debts left out keep theirs, after the ones given. */
+	async reorderDebts(userId: string, order: string[], today = todayUtc()): Promise<DebtPlanDto> {
+		const rows = await this.db
+			.select({ accountId: debtPlanItems.accountId, position: debtPlanItems.position })
+			.from(debtPlanItems)
+			.where(eq(debtPlanItems.userId, userId));
+		if (order.some((id) => !rows.some((r) => r.accountId === id))) {
+			throw AppError.validation('Only debts in the plan can be ordered');
+		}
+		const rest = rows
+			.filter((r) => !order.includes(r.accountId))
+			.sort((a, b) => a.position - b.position)
+			.map((r) => r.accountId);
+		await this.db.transaction(async (tx) => {
+			for (const [position, accountId] of [...order, ...rest].entries()) {
+				await tx
+					.update(debtPlanItems)
+					.set({ position })
+					.where(and(eq(debtPlanItems.userId, userId), eq(debtPlanItems.accountId, accountId)));
+			}
+		});
+		return this.debtPlan(userId, today);
+	}
+
 	/** Cards and loans in the base currency, with what's owed and their saved minimum. */
 	private async debts(userId: string, ctx: { accounts: Account[]; currency: string }) {
 		const accounts = ctx.accounts.filter(
@@ -217,7 +403,10 @@ export class PlanningService {
 			.select({
 				accountId: accountTerms.accountId,
 				minimum: accountTerms.minimumPaymentMinor,
-				dueDay: accountTerms.paymentDueDay
+				dueDay: accountTerms.paymentDueDay,
+				rate: accountTerms.annualRatePpm,
+				institution: accountTerms.institution,
+				prepayable: accountTerms.allowsPrepayment
 			})
 			.from(accountTerms)
 			.where(
@@ -237,7 +426,11 @@ export class PlanningService {
 				kind: a.kind as 'credit_card' | 'loan',
 				owedMinor: -a.balanceMinor,
 				minimumMinor: saved?.minimum == null ? null : toSafeNumber(saved.minimum),
-				dueDay: saved?.dueDay ?? null
+				dueDay: saved?.dueDay ?? null,
+				annualRatePpm: saved?.rate ?? null,
+				institution: saved?.institution ?? null,
+				/** Unless its terms say it can't be paid ahead. */
+				prepayable: saved?.prepayable !== false
 			};
 		});
 	}
@@ -252,7 +445,9 @@ export class PlanningService {
 		month: string,
 		from: string,
 		lastDay: string,
-		all?: Budget[]
+		all?: Budget[],
+		/** Moves between envelopes by "budgetId:month", when already loaded. */
+		moves?: Map<string, EnvelopeTransfer[]>
 	) {
 		const budgets = (all ?? (await this.budgets.list(userId))).filter(
 			(b) =>
@@ -265,7 +460,9 @@ export class PlanningService {
 		for (const budget of budgets) {
 			const moved = effectiveLimits(
 				budget.limits,
-				await this.budgets.transfers(userId, budget.id, month)
+				moves
+					? (moves.get(`${budget.id}:${month}`) ?? [])
+					: await this.budgets.transfers(userId, budget.id, month)
 			);
 			for (const [categoryId, limitMinor] of moved) {
 				limits.set(categoryId, (limits.get(categoryId) ?? 0) + limitMinor);
@@ -278,63 +475,109 @@ export class PlanningService {
 	 * What the projection leaves out by default, as dated outflows: card and loan minimums on their
 	 * due days (less what was paid into them), and the monthly budget's day-to-day spending.
 	 */
+	/**
+	 * What the projection leaves out by default, as dated outflows: card and loan minimums on their
+	 * due days (less what was paid into them), and the monthly budget's day-to-day spending.
+	 */
 	private async commitments(
 		userId: string,
 		ctx: Awaited<ReturnType<PlanningService['context']>>,
 		today: string,
 		days: number
 	) {
-		const { currency, settings } = ctx;
-		const day = sql<string>`to_char(${transactions.occurredAt} at time zone ${settings.timezone}, 'YYYY-MM-DD')`;
-
 		const debts = (await this.debts(userId, ctx)).filter((d) => d.owedMinor > 0);
 		const counted = debts.filter(
 			(d): d is typeof d & { minimumMinor: number; dueDay: number } =>
 				d.minimumMinor !== null && d.dueDay !== null
 		);
-		// Money paid into them lately (transfers in), to count against this month's due date.
-		const payments =
-			counted.length === 0
-				? []
-				: await this.db
-						.select({
-							accountId: transactionEntries.accountId,
-							date: day,
-							amountMinor: transactionEntries.amountMinor
-						})
-						.from(transactionEntries)
-						.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
-						.where(
-							and(
-								eq(transactionEntries.userId, userId),
-								eq(transactions.kind, 'transfer'),
-								isNull(transactions.deletedAt),
-								inArray(
-									transactionEntries.accountId,
-									counted.map((d) => d.id)
-								),
-								sql`${transactionEntries.amountMinor} > 0`,
-								sql`${day} between ${addDays(today, -70)} and ${today}`
-							)
-						);
+		const paid = await this.paidInto(
+			userId,
+			ctx.settings.timezone,
+			counted.map((d) => d.id),
+			today
+		);
 		const debtEvents = debtPayments(
-			counted.map((d) => ({
-				...d,
-				payments: payments
-					.filter((p) => p.accountId === d.id)
-					.map((p) => ({ date: p.date, amountMinor: toSafeNumber(p.amountMinor) }))
-			})),
+			counted.map((d) => ({ ...d, payments: paid.get(d.id) ?? [] })),
 			today,
 			days
 		);
+		const budget = await this.budgetEvents(userId, ctx, today, days);
+		return {
+			events: [...debtEvents, ...budget.events],
+			debtIds: counted.map((d) => d.id),
+			budgetId: budget.budgetId,
+			missing: debts.filter((d) => d.minimumMinor === null || d.dueDay === null).map((d) => d.label)
+		};
+	}
 
-		// The budget, month by month up to the horizon.
+	/** Money paid into these accounts lately (transfers in), by account, in the user's days. */
+	private async paidInto(userId: string, timezone: string, accountIds: string[], today: string) {
+		const result = new Map<string, { date: string; amountMinor: number }[]>();
+		if (accountIds.length === 0) return result;
+		const day = sql<string>`to_char(${transactions.occurredAt} at time zone ${timezone}, 'YYYY-MM-DD')`;
+		const rows = await this.db
+			.select({
+				accountId: transactionEntries.accountId,
+				date: day,
+				amountMinor: transactionEntries.amountMinor
+			})
+			.from(transactionEntries)
+			.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
+			.where(
+				and(
+					eq(transactionEntries.userId, userId),
+					eq(transactions.kind, 'transfer'),
+					isNull(transactions.deletedAt),
+					inArray(transactionEntries.accountId, accountIds),
+					sql`${transactionEntries.amountMinor} > 0`,
+					sql`${day} between ${addDays(today, -70)} and ${today}`
+				)
+			);
+		for (const row of rows) {
+			const list = result.get(row.accountId) ?? [];
+			list.push({ date: row.date, amountMinor: toSafeNumber(row.amountMinor) });
+			result.set(row.accountId, list);
+		}
+		return result;
+	}
+
+	/**
+	 * The monthly budget's day-to-day spending from today for `days`: each month's envelopes
+	 * (after their moves) less what's spent this month and the fixed expenses still to come.
+	 */
+	private async budgetEvents(
+		userId: string,
+		ctx: Awaited<ReturnType<PlanningService['context']>>,
+		today: string,
+		days: number
+	): Promise<{ events: DatedCashFlowEvent[]; budgetId: string | null }> {
+		const { currency, settings } = ctx;
 		const all = await this.budgets.list(userId);
+		if (all.length === 0) return { events: [], budgetId: null };
+		const thisMonth = today.slice(0, 7);
+		const moves = new Map<string, EnvelopeTransfer[]>();
+		for (const row of await this.db
+			.select()
+			.from(budgetTransfers)
+			.where(
+				and(eq(budgetTransfers.userId, userId), sql`${budgetTransfers.month} >= ${thisMonth}`)
+			)) {
+			const key = `${row.budgetId}:${row.month}`;
+			moves.set(key, [
+				...(moves.get(key) ?? []),
+				{
+					fromCategoryId: row.fromCategoryId,
+					toCategoryId: row.toCategoryId,
+					amountMinor: toSafeNumber(row.amountMinor)
+				}
+			]);
+		}
+
 		const limitsBy = new Map<string, { categoryId: string; limitMinor: number }[]>();
 		let budgetId: string | null = null;
 		let budgetName = '';
 		const end = addDays(today, days);
-		for (let month = today.slice(0, 7); `${month}-01` <= end; month = shiftMonth(month, 1)) {
+		for (let month = thisMonth; `${month}-01` <= end; month = shiftMonth(month, 1)) {
 			const { from, to } = monthBounds(month);
 			const { budgets, limits } = await this.monthLimits(
 				userId,
@@ -342,7 +585,8 @@ export class PlanningService {
 				month,
 				from,
 				addDays(to, -1),
-				all
+				all,
+				moves
 			);
 			if (budgets.length > 0 && budgetId === null) {
 				budgetId = budgets[0]!.id;
@@ -353,59 +597,51 @@ export class PlanningService {
 				[...limits].map(([categoryId, limitMinor]) => ({ categoryId, limitMinor }))
 			);
 		}
+		if (budgetId === null) return { events: [], budgetId: null };
 
-		let budgetEvents: DatedCashFlowEvent[] = [];
-		if (budgetId !== null) {
-			const { from } = monthBounds(today.slice(0, 7));
-			// Spent this month per category, whatever account paid it.
-			const spent = await this.db
-				.select({
-					categoryId: transactions.categoryId,
-					amountMinor: sql<string>`-sum(${transactionEntries.amountMinor})`
-				})
-				.from(transactionEntries)
-				.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
-				.innerJoin(accounts, eq(accounts.id, transactionEntries.accountId))
-				.where(
-					and(
-						eq(transactions.userId, userId),
-						eq(transactions.kind, 'expense'),
-						isNull(transactions.deletedAt),
-						eq(accounts.currency, currency),
-						sql`${day} between ${from} and ${today}`
-					)
+		const day = sql<string>`to_char(${transactions.occurredAt} at time zone ${settings.timezone}, 'YYYY-MM-DD')`;
+		// Spent this month per category, whatever account paid it.
+		const spent = await this.db
+			.select({
+				categoryId: transactions.categoryId,
+				amountMinor: sql<string>`-sum(${transactionEntries.amountMinor})`
+			})
+			.from(transactionEntries)
+			.innerJoin(transactions, eq(transactions.id, transactionEntries.transactionId))
+			.innerJoin(accounts, eq(accounts.id, transactionEntries.accountId))
+			.where(
+				and(
+					eq(transactions.userId, userId),
+					eq(transactions.kind, 'expense'),
+					isNull(transactions.deletedAt),
+					eq(accounts.currency, currency),
+					sql`${day} between ${monthBounds(thisMonth).from} and ${today}`
 				)
-				.groupBy(transactions.categoryId);
-			budgetEvents = budgetSpending(
-				{
-					id: budgetId,
-					label: budgetName,
-					limits: (month) => limitsBy.get(month) ?? [],
-					spentThisMonth: new Map(
-						spent
-							.filter((row) => row.categoryId !== null)
-							.map((row) => [row.categoryId!, Number(row.amountMinor)])
-					),
-					fixed: ctx.active
-						.filter((item) => item.kind === 'expense')
-						.map((item) => ({
-							categoryId: item.categoryId,
-							amountMinor: item.amountMinor,
-							schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
-							except: item.handledAhead
-						}))
-				},
-				today,
-				days
-			);
-		}
-
-		return {
-			events: [...debtEvents, ...budgetEvents],
-			debtIds: counted.map((d) => d.id),
-			budgetId,
-			missing: debts.filter((d) => d.minimumMinor === null || d.dueDay === null).map((d) => d.label)
-		};
+			)
+			.groupBy(transactions.categoryId);
+		const events = budgetSpending(
+			{
+				id: budgetId,
+				label: budgetName,
+				limits: (month) => limitsBy.get(month) ?? [],
+				spentThisMonth: new Map(
+					spent
+						.filter((row) => row.categoryId !== null)
+						.map((row) => [row.categoryId!, Number(row.amountMinor)])
+				),
+				fixed: ctx.active
+					.filter((item) => item.kind === 'expense')
+					.map((item) => ({
+						categoryId: item.categoryId,
+						amountMinor: item.amountMinor,
+						schedule: { cadence: item.cadence, startsOn: item.startsOn, endsOn: item.endsOn },
+						except: item.handledAhead
+					}))
+			},
+			today,
+			days
+		);
+		return { events, budgetId };
 	}
 
 	/** What the projection and the simulator start from: balances, recurring items, cushion. */

@@ -200,3 +200,31 @@ export const purchaseEvaluations = pgTable(
 		index('purchase_evaluations_user_idx').on(t.userId, t.createdAt.desc())
 	]
 );
+
+/**
+ * The user's plan to get out of debt: each card or loan in it, in the order extra money goes to
+ * it, with what it owed when it joined the plan (the baseline of its progress).
+ */
+export const debtPlanItems = pgTable(
+	'debt_plan_items',
+	{
+		userId: userId(),
+		accountId: uuid('account_id').notNull(),
+		/** 0 first: the debt extra payments go to first. */
+		position: smallint('position').notNull(),
+		/** What it owed when it joined the plan: progress is measured against it. */
+		startMinor: minor('start_minor').notNull(),
+		startedOn: date('started_on').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		primaryKey({ name: 'debt_plan_items_pk', columns: [t.userId, t.accountId] }),
+		foreignKey({
+			name: 'debt_plan_items_account_fk',
+			columns: [t.userId, t.accountId],
+			foreignColumns: [accounts.userId, accounts.id]
+		}).onDelete('cascade'),
+		check('debt_plan_items_start_check', sql`${t.startMinor} > 0`),
+		check('debt_plan_items_position_check', sql`${t.position} >= 0`)
+	]
+);
