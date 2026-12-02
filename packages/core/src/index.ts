@@ -11,3 +11,4 @@ export * from './purchase.js';
 export * from './payroll.js';
 export * from './month-plan.js';
 export * from './commitments.js';
+export * from './debt-plan.js';

@@ -78,6 +78,13 @@
       "when": 1796097918436,
       "tag": "0010_budget_transfers",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796178782614,
+      "tag": "0011_debt_plan",
+      "breakpoints": true
     }
   ]
 }

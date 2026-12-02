@@ -3,6 +3,7 @@ import type { Component } from 'svelte';
 import type { SVGAttributes } from 'svelte/elements';
 import IconActivity from '~icons/material-symbols/receipt-long-outline';
 import IconBudgets from '~icons/material-symbols/account-balance-wallet-outline';
+import IconDebts from '~icons/material-symbols/credit-card-off-outline';
 import IconGoals from '~icons/material-symbols/savings-outline';
 import IconHome from '~icons/material-symbols/dashboard-outline';
 import IconInsights from '~icons/material-symbols/insights';
@@ -25,6 +26,7 @@ export const mainNav: NavItem[] = [
 	{ href: '', label: m.nav_home, icon: IconHome },
 	{ href: 'budgets', label: m.nav_budgets, icon: IconBudgets },
 	{ href: 'planning', label: m.nav_planning, icon: IconPlanning },
+	{ href: 'debts', label: m.nav_debts, icon: IconDebts },
 	{ href: 'subscriptions', label: m.nav_subscriptions, icon: IconSubscriptions },
 	{ href: 'goals', label: m.nav_goals, shortLabel: m.nav_goals_short, icon: IconGoals },
 	{ href: 'insights', label: m.nav_insights, icon: IconInsights },
