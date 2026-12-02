@@ -346,3 +346,222 @@ describe('planning projection', () => {
 		await agent.get('/api/planning/projection?days=500').expect(422);
 	});
 });
+
+describe('planning month', () => {
+	let t: TestApp;
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	afterAll(() => t.close());
+
+	it('breaks a month into income, fixed expenses, debt payments and the budget', async () => {
+		const { agent } = await signUp(t.app);
+		const { checking, card, item } = await setup(agent);
+		const categories = (await agent.get('/api/categories').expect(200)).body.data as {
+			id: string;
+			name: string;
+		}[];
+		const category = (name: string) => categories.find((c) => c.name === name)!.id;
+		const monthly = (dayOfMonth: number) => ({
+			cadence: { frequency: 'monthly', dayOfMonth },
+			startsOn: '2026-11-01'
+		});
+		await item({
+			kind: 'income',
+			description: 'Salary',
+			amountMinor: 800_000_000,
+			accountId: checking,
+			categoryId: category('Salary'),
+			...monthly(28)
+		});
+		await item({
+			kind: 'expense',
+			description: 'Rent',
+			amountMinor: 220_000_000,
+			accountId: checking,
+			categoryId: category('Housing'),
+			...monthly(5)
+		});
+		// Charged to the card: still a fixed expense of the month.
+		await item({
+			kind: 'expense',
+			description: 'Streaming',
+			amountMinor: 2_500_000,
+			accountId: card,
+			categoryId: category('Subscriptions'),
+			...monthly(10)
+		});
+
+		// What's owed on the card and its minimum; a loan without a saved minimum.
+		await agent
+			.post('/api/accounts')
+			.send({ name: 'Car loan', kind: 'loan', currency: 'COP', openingBalanceMinor: -50_000_000 })
+			.expect(201);
+		await agent
+			.post('/api/transactions')
+			.send({
+				kind: 'expense',
+				accountId: card,
+				categoryId: category('Shopping'),
+				amountMinor: 200_000_000,
+				occurredAt: '2026-11-20T12:00:00.000Z'
+			})
+			.expect(201);
+		await agent
+			.put(`/api/accounts/${card}/terms`)
+			.send({ minimumPaymentMinor: 29_000_000, paymentDueDay: 2 })
+			.expect(200);
+
+		const budget = (
+			await agent
+				.post('/api/budgets')
+				.send({
+					name: 'Mensual',
+					currency: 'COP',
+					startsOn: '2026-12-01',
+					limits: [
+						{ categoryId: category('Housing'), limitMinor: 220_000_000, bucket: 'needs' },
+						{ categoryId: category('Food & Groceries'), limitMinor: 90_000_000, bucket: 'needs' },
+						{ categoryId: category('Dining Out'), limitMinor: 20_000_000, bucket: 'wants' }
+					]
+				})
+				.expect(201)
+		).body.data;
+		// December only: 5,000,000 moves from Dining Out to Food & Groceries.
+		await agent
+			.post(`/api/budgets/${budget.id}/transfers`)
+			.send({
+				fromCategoryId: category('Dining Out'),
+				toCategoryId: category('Food & Groceries'),
+				amountMinor: 5_000_000,
+				month: '2026-12'
+			})
+			.expect(201);
+
+		const plan = (await agent.get('/api/planning/month?today=2026-12-01&month=2026-12').expect(200))
+			.body.data;
+		expect(plan).toMatchObject({
+			currency: 'COP',
+			month: '2026-12',
+			incomeMinor: 800_000_000,
+			fixedMinor: 222_500_000,
+			debtMinor: 29_000_000,
+			freeMinor: 548_500_000,
+			budgets: ['Mensual'],
+			// Food 95M + Dining 15M; Housing is already fixed.
+			budgetedMinor: 110_000_000,
+			unassignedMinor: 438_500_000
+		});
+		expect(plan.income).toEqual([
+			expect.objectContaining({ label: 'Salary', amountMinor: 800_000_000, dates: ['2026-12-28'] })
+		]);
+		expect(plan.debts).toEqual([
+			expect.objectContaining({
+				label: 'Visa',
+				kind: 'credit_card',
+				owedMinor: 200_000_000,
+				paymentMinor: 29_000_000,
+				dueDay: 2
+			}),
+			expect.objectContaining({ label: 'Car loan', kind: 'loan', paymentMinor: null })
+		]);
+		expect(plan.envelopes).toContainEqual({
+			categoryId: category('Housing'),
+			limitMinor: 220_000_000,
+			fixedMinor: 220_000_000,
+			extraMinor: 0
+		});
+
+		// Before the budget starts: no envelopes.
+		const november = (
+			await agent.get('/api/planning/month?today=2026-12-01&month=2026-11').expect(200)
+		).body.data;
+		expect(november).toMatchObject({ budgets: [], budgetedMinor: 0 });
+		await agent.get('/api/planning/month?month=2026-13').expect(422);
+	});
+});
+
+describe('planning projection with commitments', () => {
+	let t: TestApp;
+	beforeAll(async () => {
+		t = await createTestApp();
+	});
+	afterAll(() => t.close());
+
+	it('takes out card minimums on their due day and spreads the budget over the month', async () => {
+		const { agent } = await signUp(t.app);
+		const { checking, card } = await setup(agent);
+		const categories = (await agent.get('/api/categories').expect(200)).body.data as {
+			id: string;
+			name: string;
+		}[];
+		const category = (name: string) => categories.find((c) => c.name === name)!.id;
+		const expense = (accountId: string, name: string, amountMinor: number, occurredAt: string) =>
+			agent
+				.post('/api/transactions')
+				.send({ kind: 'expense', accountId, categoryId: category(name), amountMinor, occurredAt })
+				.expect(201);
+
+		// The card owes 200M, minimum 29M on the 2nd; 10M of it was already paid on Nov 25.
+		await expense(card, 'Shopping', 200_000_000, '2026-11-20T12:00:00.000Z');
+		await agent
+			.put(`/api/accounts/${card}/terms`)
+			.send({ minimumPaymentMinor: 29_000_000, paymentDueDay: 2 })
+			.expect(200);
+		await agent
+			.post('/api/transactions')
+			.send({
+				kind: 'transfer',
+				fromAccountId: checking,
+				toAccountId: card,
+				amountMinor: 10_000_000,
+				occurredAt: '2026-11-25T12:00:00.000Z'
+			})
+			.expect(201);
+		// A loan with debt but no minimum saved: listed as missing.
+		await agent
+			.post('/api/accounts')
+			.send({ name: 'Car loan', kind: 'loan', currency: 'COP', openingBalanceMinor: -50_000_000 })
+			.expect(201);
+
+		// Food: 90M a month, 10M already spent today.
+		const budget = (
+			await agent
+				.post('/api/budgets')
+				.send({
+					name: 'Mensual',
+					currency: 'COP',
+					startsOn: '2026-12-01',
+					limits: [
+						{ categoryId: category('Food & Groceries'), limitMinor: 90_000_000, bucket: 'needs' }
+					]
+				})
+				.expect(201)
+		).body.data;
+		await expense(checking, 'Food & Groceries', 10_000_000, '2026-12-01T15:00:00.000Z');
+
+		const get = async (commitments: boolean) =>
+			(
+				await agent
+					.get(`/api/planning/projection?today=2026-12-01&days=40&commitments=${commitments}`)
+					.expect(200)
+			).body.data;
+		const plain = await get(false);
+		const full = await get(true);
+		expect(plain.commitments).toBeNull();
+		expect(full.commitments).toEqual({
+			debtIds: [card],
+			budgetId: budget.id,
+			missing: ['Car loan']
+		});
+
+		const at = (p: { points: { date: string; balanceMinor: number }[] }, date: string) =>
+			p.points.find((point) => point.date === date)!.balanceMinor;
+		const dec2 = full.points.find((p: { date: string }) => p.date === '2026-12-02');
+		expect(dec2.events).toContainEqual({ id: card, label: 'Visa', amountMinor: -19_000_000 });
+		// By Jan 10: 19M + 29M card, 80M left of December's food, 10 days of January's 90M / 31.
+		expect(at(plain, '2027-01-10') - at(full, '2027-01-10')).toBe(
+			19_000_000 + 29_000_000 + 80_000_000 + 10 * 2_903_226
+		);
+	});
+});

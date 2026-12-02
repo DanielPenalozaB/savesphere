@@ -6,6 +6,7 @@
 	import IconWait from '~icons/material-symbols/hourglass-top';
 	import IconBlock from '~icons/material-symbols/block';
 	import IconClose from '~icons/material-symbols/close';
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { amountInput } from '#lib/amount-input.ts';
 	import { categoryLabel, sortCategories } from '#lib/categories.ts';
@@ -35,6 +36,8 @@
 		onclear: () => void;
 		/** Each card's E.A. rate in ppm (null: not saved), for purchases in several payments. */
 		cardRates?: Record<string, number | null>;
+		/** Where the form posts: the page passes its query along so it isn't lost. */
+		action?: string;
 	}
 
 	let {
@@ -48,7 +51,8 @@
 		envelope = null,
 		priceMinor = null,
 		onclear,
-		cardRates = {}
+		cardRates = {},
+		action = '?/simulate'
 	}: Props = $props();
 
 	let busy = $state(false);
@@ -57,12 +61,18 @@
 	export function open() {
 		dialog?.showModal();
 	}
+	/** Where the result shows in the dialog: beside the inputs, or under them on a phone. */
+	let resultBox = $state<HTMLElement | null>(null);
 	const submit: Parameters<typeof enhance>[1] = () => {
 		busy = true;
 		return async ({ result, update }) => {
 			await update({ reset: false });
 			busy = false;
-			if (result.type === 'success') dialog?.close();
+			// The dialog stays open with the result; on a phone it's under the inputs.
+			if (result.type === 'success') {
+				await tick();
+				resultBox?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+			}
 		};
 	};
 	// svelte-ignore state_referenced_locally
@@ -340,15 +350,18 @@
 	</div>
 {/snippet}
 
-<!-- The simulator opens in a dialog (the page's header button calls `open()`); its result sits
-     above the chart. -->
+<!-- The simulator opens in a dialog (the page's header button calls `open()`). Its result shows in
+     the dialog, and stays above the chart once it's closed. -->
 {#if simulation}
 	<div class="mb-4 rounded-3xl bg-surface-container-low p-5">{@render result()}</div>
 {/if}
 <dialog
 	bind:this={dialog}
 	aria-labelledby="simulator-title"
-	class="mx-auto my-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-card bg-surface-container-lowest p-6 shadow-2xl backdrop:bg-inverse-surface/40"
+	class={[
+		'mx-auto my-auto max-h-[92dvh] w-full overflow-y-auto rounded-card bg-surface-container-lowest p-6 shadow-2xl backdrop:bg-inverse-surface/40',
+		simulation ? 'max-w-5xl' : 'max-w-xl'
+	]}
 >
 	<div class="mb-4 flex items-start justify-between gap-3">
 		{@render heading()}
@@ -361,10 +374,18 @@
 			<IconClose class="size-5" aria-hidden="true" />
 		</button>
 	</div>
-	<form method="POST" action="?/simulate" use:enhance={submit} class="space-y-4">
-		{#if error}<FormError message={errors[error]()} />{/if}
-		{@render mainFields()}
-		<div class="grid gap-4 sm:grid-cols-3">{@render moreFields()}</div>
-		{@render submitButton(true)}
-	</form>
+	<div class={['grid gap-6', simulation && 'lg:grid-cols-2']}>
+		<form method="POST" {action} use:enhance={submit} class="space-y-4">
+			{#if error}<FormError message={errors[error]()} />{/if}
+			{@render mainFields()}
+			<div class="grid gap-4 sm:grid-cols-3">{@render moreFields()}</div>
+			{@render submitButton(true)}
+		</form>
+		{#if simulation}
+			<div bind:this={resultBox} class="h-fit scroll-mt-4 rounded-3xl bg-surface-container-low p-5">
+				{@render result()}
+				<p class="mt-4 text-body-sm text-on-surface-variant">{m.planning_sim_chart_hint()}</p>
+			</div>
+		{/if}
+	</div>
 </dialog>

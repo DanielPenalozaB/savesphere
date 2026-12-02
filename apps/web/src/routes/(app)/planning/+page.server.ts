@@ -4,6 +4,7 @@ import type {
 	AccountTerms,
 	Budget,
 	BudgetSpending,
+	MonthPlan,
 	Projection,
 	PurchaseSimulation,
 	UserSettings
@@ -23,8 +24,14 @@ export const load: PageServerLoad = async (event) => {
 	const { settings, accounts } = await event.parent();
 	const today = zonedDate(new Date(), settings.timezone);
 	const api = serverApi(event);
-	const [projection, cardTerms] = await Promise.all([
-		api.get<Projection>(`/planning/projection?today=${today}&days=${HORIZON}`),
+	// The month breakdown's month (`?month=2027-01`), this one by default.
+	const asked = event.url.searchParams.get('month') ?? '';
+	const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) ? asked : today.slice(0, 7);
+	const [projection, monthPlan, cardTerms] = await Promise.all([
+		api.get<Projection>(
+			`/planning/projection?today=${today}&days=${HORIZON}&commitments=${event.url.searchParams.get('commitments') === '1'}`
+		),
+		api.get<MonthPlan>(`/planning/month?today=${today}&month=${month}`),
 		// Each card's E.A. rate, to show and use for purchases in several payments.
 		Promise.all(
 			accounts
@@ -35,7 +42,11 @@ export const load: PageServerLoad = async (event) => {
 				})
 		)
 	]);
-	return { projection, cardRates: Object.fromEntries(cardTerms) as Record<string, number | null> };
+	return {
+		projection,
+		monthPlan,
+		cardRates: Object.fromEntries(cardTerms) as Record<string, number | null>
+	};
 };
 
 export const actions: Actions = {
@@ -76,7 +87,9 @@ export const actions: Actions = {
 		const result = toSimulateInput(values, {
 			accounts: accounts.filter((a) => !a.archivedAt),
 			locale: formatLocale(getLocale(), settings.locale),
-			today
+			today,
+			// On the same projection as the chart.
+			commitments: event.url.searchParams.get('commitments') === '1'
 		});
 		if ('error' in result) return fail(400, { purchase: values, purchaseError: result.error });
 
