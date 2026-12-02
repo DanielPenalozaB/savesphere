@@ -28,11 +28,16 @@ describe('toSimulateInput', () => {
 				priceMinor: 55_000_000,
 				accountId: 'nomina',
 				on: '2026-11-30',
-				installments: 1
+				installments: 1,
+				commitments: false
 			}
 		});
 		expect(toSimulateInput(values({ on: '2026-12-25', installments: '3' }), ctx)).toMatchObject({
 			input: { on: '2026-12-25', installments: 3 }
+		});
+		// On the chart with card payments and the budget, the simulation uses them too.
+		expect(toSimulateInput(values({}), { ...ctx, commitments: true })).toMatchObject({
+			input: { commitments: true }
 		});
 	});
 

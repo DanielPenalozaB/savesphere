@@ -7,7 +7,9 @@ export const projectionQuerySchema = z.object({
 	/** The user's today. Defaults to today in UTC. */
 	today: isoDate.optional(),
 	/** How many days ahead. */
-	days: z.coerce.number().int().min(7).max(120).default(60)
+	days: z.coerce.number().int().min(7).max(120).default(60),
+	/** Also take out card and loan minimums and the budget's day-to-day spending ("1"). */
+	commitments: z.stringbool().default(false)
 });
 export type ProjectionQuery = z.infer<typeof projectionQuerySchema>;
 
@@ -53,7 +55,19 @@ export const projectionSchema = z.object({
 	history: z.array(cashFlowPointSchema),
 	lowest: z.object({ date: isoDate, balanceMinor: z.number().int() }),
 	/** Expenses charged to a card or loan: they move its debt, not the money available. */
-	onDebtCount: z.number().int().min(0)
+	onDebtCount: z.number().int().min(0),
+	/**
+	 * With `commitments`: the events it added. Debt minimums come as the card's or loan's id on its
+	 * due day; the budget's day-to-day spending as `budgetId`, spread over the days of each month.
+	 */
+	commitments: z
+		.object({
+			debtIds: z.array(id),
+			budgetId: id.nullable(),
+			/** Cards and loans with debt but no saved minimum or due day: not counted. */
+			missing: z.array(z.string())
+		})
+		.nullable()
 });
 export type Projection = z.infer<typeof projectionSchema>;
 
@@ -76,7 +90,9 @@ export const simulatePurchaseSchema = z.object({
 	 * Interest on several payments, E.A. in ppm (28.01 % = 280100). Defaults to the card's rate
 	 * from its terms (0 for other accounts); 0 for an interest-free promotion.
 	 */
-	annualRatePpm: z.number().int().min(0).max(10_000_000).optional()
+	annualRatePpm: z.number().int().min(0).max(10_000_000).optional(),
+	/** On the projection with card minimums and the budget's spending, as the chart can show. */
+	commitments: z.boolean().default(false)
 });
 export type SimulatePurchaseInput = z.infer<typeof simulatePurchaseSchema>;
 
@@ -111,3 +127,71 @@ export const purchaseSimulationSchema = z.object({
 	lowest: z.object({ date: isoDate, balanceMinor: z.number().int() })
 });
 export type PurchaseSimulation = z.infer<typeof purchaseSimulationSchema>;
+
+export const monthPlanQuerySchema = z.object({
+	/** The user's today. Defaults to today in UTC. */
+	today: isoDate.optional(),
+	/** "2026-12". Defaults to the month of `today`. */
+	month: z
+		.string()
+		.regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+		.optional()
+});
+export type MonthPlanQuery = z.infer<typeof monthPlanQuerySchema>;
+
+const monthPlanLineSchema = z.object({
+	/** The recurring item. */
+	id,
+	label: z.string(),
+	categoryId: id,
+	/** All its dates in the month together. */
+	amountMinor: z.number().int(),
+	dates: z.array(isoDate)
+});
+
+/**
+ * Where a month's money goes, in the base currency: recurring income, minus fixed (recurring)
+ * expenses whatever account pays them, minus the minimum payments of cards and loans, is what's
+ * free. The budget's monthly envelopes take what they need beyond the fixed expenses already in
+ * them; the rest is unassigned. Recurring items only: one-off income isn't counted.
+ */
+export const monthPlanSchema = z.object({
+	currency: currencyCode,
+	month: z.string(),
+	today: isoDate,
+	income: z.array(monthPlanLineSchema),
+	incomeMinor: z.number().int(),
+	fixed: z.array(monthPlanLineSchema),
+	fixedMinor: z.number().int(),
+	debts: z.array(
+		z.object({
+			/** The card or loan account. */
+			id,
+			label: z.string(),
+			kind: z.enum(['credit_card', 'loan']),
+			/** What's owed today: positive. */
+			owedMinor: z.number().int(),
+			/** The saved minimum payment, or null when it isn't saved. */
+			minimumMinor: z.number().int().nullable(),
+			/** What this month counts: the minimum, capped at what's owed. */
+			paymentMinor: z.number().int().nullable(),
+			dueDay: z.number().int().nullable()
+		})
+	),
+	debtMinor: z.number().int(),
+	freeMinor: z.number().int(),
+	/** Monthly budgets active in the month, by name (their envelopes are added together). */
+	budgets: z.array(z.string()),
+	envelopes: z.array(
+		z.object({
+			categoryId: id,
+			/** After moves between envelopes that month. */
+			limitMinor: z.number().int(),
+			fixedMinor: z.number().int(),
+			extraMinor: z.number().int()
+		})
+	),
+	budgetedMinor: z.number().int(),
+	unassignedMinor: z.number().int()
+});
+export type MonthPlan = z.infer<typeof monthPlanSchema>;

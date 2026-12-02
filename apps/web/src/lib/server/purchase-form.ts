@@ -38,8 +38,15 @@ export function toSimulateInput(
 	{
 		accounts,
 		locale,
-		today
-	}: { accounts: Pick<Account, 'id' | 'currency'>[]; locale: string; today: string }
+		today,
+		commitments = false
+	}: {
+		accounts: Pick<Account, 'id' | 'currency'>[];
+		locale: string;
+		today: string;
+		/** On the projection with card payments and the budget, as the chart shows it. */
+		commitments?: boolean;
+	}
 ): { input: SimulatePurchaseInput } | { error: PurchaseFormError } {
 	const itemName = values.itemName.slice(0, 80);
 	if (!itemName) return { error: 'item' };
@@ -64,6 +71,7 @@ export function toSimulateInput(
 			accountId: account.id,
 			on,
 			installments,
+			commitments,
 			...(annualRatePpm !== undefined && { annualRatePpm })
 		}
 	};

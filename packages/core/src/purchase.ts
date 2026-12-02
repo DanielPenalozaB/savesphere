@@ -24,6 +24,8 @@ export interface PurchaseInput {
 	startMinor: number;
 	flows: readonly RecurringFlow[];
 	pending?: readonly CashFlowEvent[];
+	/** Other dated movements on the projection (e.g. card payments and the budget's spending). */
+	extra?: readonly DatedCashFlowEvent[];
 	cushionMinor: number;
 	priceMinor: number;
 	/** The day it would be bought. */
@@ -171,12 +173,15 @@ export function simulatePurchase(input: PurchaseInput): PurchaseSimulation {
 			startMinor: input.startMinor,
 			flows: input.flows,
 			pending: input.pending,
-			extra: payments.map((payment, index): DatedCashFlowEvent => ({
-				id: `purchase-${index}`,
-				label: input.label,
-				date: payment.date,
-				amountMinor: -payment.amountMinor
-			}))
+			extra: [
+				...(input.extra ?? []),
+				...payments.map((payment, index): DatedCashFlowEvent => ({
+					id: `purchase-${index}`,
+					label: input.label,
+					date: payment.date,
+					amountMinor: -payment.amountMinor
+				}))
+			]
 		});
 	/** From the first payment on, never below the cushion. */
 	const fits = (payments: PurchasePayment[], points: CashFlowPoint[]) =>
