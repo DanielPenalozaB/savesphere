@@ -215,6 +215,11 @@ export const debtPlanItems = pgTable(
 		/** What it owed when it joined the plan: progress is measured against it. */
 		startMinor: minor('start_minor').notNull(),
 		startedOn: date('started_on').notNull(),
+		/**
+		 * The last due date paid outside the app (e.g. before the user started recording): the plan
+		 * doesn't ask for that month's payment again.
+		 */
+		coveredThrough: date('covered_through'),
 		createdAt: createdAt()
 	},
 	(t) => [

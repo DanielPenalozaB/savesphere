@@ -19,7 +19,8 @@
 		today,
 		locale,
 		currency,
-		onpay
+		onpay,
+		oncover
 	}: {
 		payments: readonly Payment[];
 		/** The debts still owing, in the plan's order: their number is their place. */
@@ -28,6 +29,8 @@
 		locale: string;
 		currency: string;
 		onpay: (debt: PlanDebtDto, amountMinor: number) => void;
+		/** A minimum due by today was paid outside the app. */
+		oncover: (debt: PlanDebtDto) => void;
 	} = $props();
 
 	const money = (minor: number) => formatMoney(minor, currency, locale);
@@ -335,6 +338,15 @@
 														</span>
 													{/if}
 												</p>
+												{#if debt && !payment.extra && payment.date <= today}
+													<button
+														type="button"
+														class="text-label-md text-primary hover:underline"
+														onclick={() => oncover(debt)}
+													>
+														{m.debts_cal_covered()}
+													</button>
+												{/if}
 											</div>
 											<span
 												class={[

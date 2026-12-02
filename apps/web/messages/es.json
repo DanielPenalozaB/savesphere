@@ -870,5 +870,9 @@
 	"debts_cal_empty": "Sin pagos este mes.",
 	"debts_cal_today": "Hoy",
 	"debts_cal_payoff": "la saldas",
-	"debts_cal_record": "Registrar pago a {name}"
+	"debts_cal_record": "Registrar pago a {name}",
+	"debts_cal_covered": "Ya lo pagué fuera de la app",
+	"debts_covered": "El pago del {date} lo hiciste fuera de la app.",
+	"debts_covered_undo": "Deshacer",
+	"debts_covered_toast": "Plan actualizado"
 }

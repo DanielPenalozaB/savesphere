@@ -19,6 +19,7 @@ const debt = (id: string, name: string, over: Partial<PlanDebtDto> = {}): PlanDe
 	minimumMinor: 100_000,
 	dueDay: 10,
 	prepayable: true,
+	coveredThrough: null,
 	paidOffOn: null,
 	projectedPayoffOn: null,
 	interestMinor: 0,
@@ -42,13 +43,15 @@ const payments = [
 describe('PaymentCalendar', () => {
 	it('shows each month, what goes to each debt, and one day when picked', async () => {
 		const onpay = vi.fn();
+		const oncover = vi.fn();
 		render(PaymentCalendar, {
 			payments,
 			debts,
 			today: '2026-12-01',
 			locale: 'en',
 			currency: 'COP',
-			onpay
+			onpay,
+			oncover
 		});
 
 		await expect.element(page.getByRole('heading', { name: 'December 2026' })).toBeVisible();
@@ -68,6 +71,12 @@ describe('PaymentCalendar', () => {
 		// Today's payment can be recorded from here.
 		await page.getByRole('button', { name: 'Record a payment to Family loan' }).click();
 		expect(onpay).toHaveBeenCalledWith(debts[1], 50_000);
+		// Or marked as paid outside the app (only a minimum due by today).
+		await expect
+			.element(agenda.getByRole('button', { name: 'I already paid it outside the app' }))
+			.toBeVisible();
+		await agenda.getByRole('button', { name: 'I already paid it outside the app' }).click();
+		expect(oncover).toHaveBeenCalledWith(debts[1]);
 
 		// January: only the loan.
 		await page.getByRole('button', { name: 'Next month' }).click();
