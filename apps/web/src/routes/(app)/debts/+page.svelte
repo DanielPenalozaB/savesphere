@@ -11,6 +11,7 @@
 	import IconNext from '~icons/material-symbols/bolt-outline';
 	import IconInfo from '~icons/material-symbols/info-outline';
 	import IconRepeat from '~icons/material-symbols/autorenew';
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { amountInput } from '#lib/amount-input.ts';
@@ -92,6 +93,20 @@
 		generic: m.due_error_generic
 	};
 	const payError = $derived(form && 'payError' in form ? form.payError : null);
+
+	// A month's payment made outside the app (or taking that back).
+	let coverForm = $state<HTMLFormElement | null>(null);
+	let coverId = $state('');
+	let coverValue = $state('true');
+	async function cover(debt: PlanDebtDto, covered: boolean) {
+		coverId = debt.id;
+		coverValue = String(covered);
+		await tick();
+		coverForm?.requestSubmit();
+	}
+	/** A due date of this month marked as paid outside the app. */
+	const coveredNow = (debt: PlanDebtDto) =>
+		debt.coveredThrough !== null && debt.coveredThrough.slice(0, 7) === data.today.slice(0, 7);
 </script>
 
 <svelte:head>
@@ -304,6 +319,20 @@
 						</p>
 					{/if}
 
+					{#if coveredNow(debt)}
+						<p class="flex flex-wrap items-center gap-x-2 text-body-sm text-on-surface-variant">
+							<IconPaid class="size-4 shrink-0 text-tertiary" aria-hidden="true" />
+							{m.debts_covered({ date: longDate.format(at(debt.coveredThrough!)) })}
+							<button
+								type="button"
+								class="text-label-lg text-primary hover:underline"
+								onclick={() => cover(debt, false)}
+							>
+								{m.debts_covered_undo()}
+							</button>
+						</p>
+					{/if}
+
 					<div class="mt-auto flex flex-wrap items-center justify-between gap-2">
 						<a
 							href={resolve('/(app)/accounts/[id]', { id: debt.id })}
@@ -332,6 +361,7 @@
 			locale={data.locale}
 			currency={plan.currency}
 			onpay={openPay}
+			oncover={(debt) => cover(debt, true)}
 		/>
 	{/if}
 
@@ -430,6 +460,21 @@
 		{m.debts_disclaimer({ cushion: money(plan.cushionMinor) })}
 	</p>
 {/if}
+
+<form
+	bind:this={coverForm}
+	method="POST"
+	action="?/cover"
+	hidden
+	use:enhance={() =>
+		async ({ result, update }) => {
+			if (result.type === 'success') toast(m.debts_covered_toast());
+			await update();
+		}}
+>
+	<input type="hidden" name="id" value={coverId} />
+	<input type="hidden" name="covered" value={coverValue} />
+</form>
 
 <dialog
 	bind:this={dialog}

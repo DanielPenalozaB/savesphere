@@ -870,5 +870,9 @@
 	"debts_cal_empty": "No payments this month.",
 	"debts_cal_today": "Today",
 	"debts_cal_payoff": "pays it off",
-	"debts_cal_record": "Record a payment to {name}"
+	"debts_cal_record": "Record a payment to {name}",
+	"debts_cal_covered": "I already paid it outside the app",
+	"debts_covered": "The payment due {date} was made outside the app.",
+	"debts_covered_undo": "Undo",
+	"debts_covered_toast": "Plan updated"
 }

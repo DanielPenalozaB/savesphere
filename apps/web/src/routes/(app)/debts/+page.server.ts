@@ -43,6 +43,19 @@ export const actions: Actions = {
 		return { moved: true };
 	},
 
+	/** This month's payment was made outside the app (or that's taken back). */
+	cover: async (event) => {
+		const data = await event.request.formData();
+		const api = serverApi(event);
+		const settings = await api.get<UserSettings>('/me/settings');
+		const today = zonedDate(new Date(), settings.timezone);
+		const id = field(data, 'id');
+		if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(400, { covered: null });
+		const covered = field(data, 'covered') === 'true';
+		await api.put(`/debts/plan/${id}/covered?today=${today}`, { covered });
+		return { covered };
+	},
+
 	/** Records a payment to a debt: a transfer from one of the user's accounts. */
 	pay: async (event) => {
 		const data = await event.request.formData();

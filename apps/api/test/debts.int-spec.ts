@@ -112,4 +112,59 @@ describe('debt plan', () => {
 			.send({ order: [checking] })
 			.expect(422);
 	});
+
+	it("stops asking for a month's payment made outside the app", async () => {
+		const { agent } = await signUp(t.app);
+		await agent.patch('/api/me/settings').send({ baseCurrency: 'COP' }).expect(200);
+		const account = (kind: string, name: string, openingBalanceMinor: number) =>
+			agent
+				.post('/api/accounts')
+				.send({ name, kind, currency: 'COP', openingBalanceMinor })
+				.expect(201)
+				.then((res) => res.body.data.id as string);
+		await account('checking', 'Nómina', 1_000_000);
+		const card = await account('credit_card', 'Visa', -50_000_000);
+		await agent
+			.put(`/api/accounts/${card}/terms`)
+			.send({ minimumPaymentMinor: 10_000_000, paymentDueDay: 1 })
+			.expect(200);
+
+		// Due on Dec 1 with nothing recorded: the plan asks for it today.
+		const before = (await agent.get('/api/debts/plan?today=2026-12-02').expect(200)).body.data;
+		expect(before.payments[0]).toEqual({
+			date: '2026-12-02',
+			debtId: card,
+			amountMinor: 10_000_000,
+			extra: false
+		});
+
+		// Paid in the bank's app: December is done, January still comes.
+		const covered = (
+			await agent
+				.put(`/api/debts/plan/${card}/covered?today=2026-12-02`)
+				.send({ covered: true })
+				.expect(200)
+		).body.data;
+		expect(covered.debts[0].coveredThrough).toBe('2026-12-01');
+		expect(covered.payments.filter((p: { date: string }) => p.date < '2027-01-01')).toEqual([]);
+		expect(covered.payments[0]).toMatchObject({ date: '2027-01-01', amountMinor: 10_000_000 });
+
+		// Taken back, and not before the due date.
+		const undone = (
+			await agent
+				.put(`/api/debts/plan/${card}/covered?today=2026-12-02`)
+				.send({ covered: false })
+				.expect(200)
+		).body.data;
+		expect(undone.debts[0].coveredThrough).toBeNull();
+		expect(undone.payments[0].date).toBe('2026-12-02');
+		await agent
+			.put(`/api/accounts/${card}/terms`)
+			.send({ minimumPaymentMinor: 10_000_000, paymentDueDay: 15 })
+			.expect(200);
+		await agent
+			.put(`/api/debts/plan/${card}/covered?today=2026-12-02`)
+			.send({ covered: true })
+			.expect(422);
+	});
 });

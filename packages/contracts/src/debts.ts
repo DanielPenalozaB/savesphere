@@ -18,6 +18,10 @@ export const reorderDebtsSchema = z.object({
 });
 export type ReorderDebtsInput = z.infer<typeof reorderDebtsSchema>;
 
+/** This month's payment was made outside the app (true), or that's taken back (false). */
+export const coverDebtSchema = z.object({ covered: z.boolean() });
+export type CoverDebtInput = z.infer<typeof coverDebtSchema>;
+
 export const planDebtSchema = z.object({
 	/** The card or loan account. */
 	id,
@@ -31,6 +35,8 @@ export const planDebtSchema = z.object({
 	/** What it owed when it joined the plan, and since when. */
 	startMinor: z.number().int(),
 	startedOn: isoDate,
+	/** The last due date paid outside the app: the plan doesn't ask for it again. */
+	coveredThrough: isoDate.nullable(),
 	/** Start − owed (never below 0) and its share of the start, 0–100. */
 	paidMinor: z.number().int(),
 	progressPct: z.number().int().min(0).max(100),

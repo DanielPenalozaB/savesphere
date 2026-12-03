@@ -16,6 +16,7 @@ import {
 	cashFlowHistory,
 	debtPayments,
 	debtPlan,
+	dueDate,
 	monthlyFromAnnual,
 	type EnvelopeTransfer,
 	defaultCushionMinor,
@@ -55,6 +56,8 @@ const SEARCH_DAYS = 60;
 const SIMULATION_DAYS = 90;
 /** How far the debt plan looks: six years, enough for most loans. */
 const DEBT_PLAN_DAYS = 6 * 365;
+/** A due date paid outside the app counts as this much paid: more than any minimum. */
+const COVERED_MINOR = 1_000_000_000_000;
 
 /** Looks ahead: how available money moves with recurring income and expenses. */
 @Injectable()
@@ -330,6 +333,7 @@ export class PlanningService {
 				owedMinor,
 				startMinor,
 				startedOn: row.startedOn,
+				coveredThrough: row.coveredThrough,
 				paidMinor,
 				progressPct: Math.min(100, Math.floor((paidMinor * 100) / startMinor)),
 				annualRatePpm: debt.annualRatePpm,
@@ -390,6 +394,39 @@ export class PlanningService {
 					.where(and(eq(debtPlanItems.userId, userId), eq(debtPlanItems.accountId, accountId)));
 			}
 		});
+		return this.debtPlan(userId, today);
+	}
+
+	/**
+	 * This month's payment of a debt was made outside the app (e.g. before the user started
+	 * recording): its due date, already past, counts as paid. `false` takes that back.
+	 */
+	async coverDebt(
+		userId: string,
+		accountId: string,
+		covered: boolean,
+		today = todayUtc()
+	): Promise<DebtPlanDto> {
+		const [row] = await this.db
+			.select({ dueDay: accountTerms.paymentDueDay })
+			.from(debtPlanItems)
+			.leftJoin(
+				accountTerms,
+				and(
+					eq(accountTerms.userId, debtPlanItems.userId),
+					eq(accountTerms.accountId, debtPlanItems.accountId)
+				)
+			)
+			.where(and(eq(debtPlanItems.userId, userId), eq(debtPlanItems.accountId, accountId)));
+		if (!row) throw AppError.notFound('Debt not in the plan');
+		const due = dueDate(today.slice(0, 7), row.dueDay ?? 1);
+		if (covered && due > today) {
+			throw AppError.validation("This month's due date hasn't come yet: record the payment");
+		}
+		await this.db
+			.update(debtPlanItems)
+			.set({ coveredThrough: covered ? due : null })
+			.where(and(eq(debtPlanItems.userId, userId), eq(debtPlanItems.accountId, accountId)));
 		return this.debtPlan(userId, today);
 	}
 
@@ -533,9 +570,24 @@ export class PlanningService {
 					sql`${day} between ${addDays(today, -70)} and ${today}`
 				)
 			);
-		for (const row of rows) {
+		// A due date paid outside the app: as if all of it was paid that day.
+		const covered = await this.db
+			.select({ accountId: debtPlanItems.accountId, date: debtPlanItems.coveredThrough })
+			.from(debtPlanItems)
+			.where(
+				and(
+					eq(debtPlanItems.userId, userId),
+					inArray(debtPlanItems.accountId, accountIds),
+					sql`${debtPlanItems.coveredThrough} between ${addDays(today, -70)} and ${today}`
+				)
+			);
+		const all = [
+			...rows.map((row) => ({ ...row, amountMinor: toSafeNumber(row.amountMinor) })),
+			...covered.map((row) => ({ ...row, date: row.date!, amountMinor: COVERED_MINOR }))
+		];
+		for (const row of all) {
 			const list = result.get(row.accountId) ?? [];
-			list.push({ date: row.date, amountMinor: toSafeNumber(row.amountMinor) });
+			list.push({ date: row.date, amountMinor: row.amountMinor });
 			result.set(row.accountId, list);
 		}
 		return result;

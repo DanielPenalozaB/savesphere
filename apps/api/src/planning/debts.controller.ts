@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
 import {
+	coverDebtSchema,
 	debtPlanQuerySchema,
 	reorderDebtsSchema,
+	type CoverDebtInput,
 	type DebtPlanDto,
 	type DebtPlanQuery,
 	type ReorderDebtsInput
@@ -30,5 +32,16 @@ export class DebtsController {
 		@Query(new ZodValidationPipe(debtPlanQuerySchema)) query: DebtPlanQuery
 	): Promise<DebtPlanDto> {
 		return this.planning.reorderDebts(user.id, body.order, query.today);
+	}
+
+	/** This month's payment was made outside the app: the plan stops asking for it. */
+	@Put('plan/:accountId/covered')
+	cover(
+		@CurrentUser() user: AuthUser,
+		@Param('accountId', ParseUUIDPipe) accountId: string,
+		@Body(new ZodValidationPipe(coverDebtSchema)) body: CoverDebtInput,
+		@Query(new ZodValidationPipe(debtPlanQuerySchema)) query: DebtPlanQuery
+	): Promise<DebtPlanDto> {
+		return this.planning.coverDebt(user.id, accountId, body.covered, query.today);
 	}
 }

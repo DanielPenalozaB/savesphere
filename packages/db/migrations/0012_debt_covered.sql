@@ -1,0 +1,1 @@
+ALTER TABLE "debt_plan_items" ADD COLUMN "covered_through" date;
