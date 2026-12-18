@@ -15,9 +15,9 @@
 		"lint": "eslint ."
 	},
 	"dependencies": {
-		"@ai-sdk/anthropic": "^4.0.115",
-		"@ai-sdk/google": "^4.0.133",
-		"@ai-sdk/openai": "^4.0.130",
+		"@ai-sdk/anthropic": "^4.0.120",
+		"@ai-sdk/google": "^4.0.139",
+		"@ai-sdk/openai": "^4.0.134",
 		"@nestjs/common": "^12.6.3",
 		"@nestjs/core": "^12.6.3",
 		"@nestjs/platform-express": "^12.6.3",
@@ -36,7 +36,7 @@
 		"@nestjs/cli": "^12.0.15",
 		"@nestjs/testing": "^12.6.3",
 		"@swc/core": "^1.16.30",
-		"@testcontainers/postgresql": "^12.2.2",
+		"@testcontainers/postgresql": "^12.2.3",
 		"@types/express": "^5.0.3",
 		"@types/node": "^24",
 		"@types/supertest": "^7.2.0",
