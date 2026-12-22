@@ -29,7 +29,7 @@
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
 		"prettier-plugin-tailwindcss": "^0.8.0",
-		"turbo": "^2.11.14",
+		"turbo": "^2.11.17",
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.76.0"
 	},
