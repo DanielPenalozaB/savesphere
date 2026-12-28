@@ -8,7 +8,7 @@
 	import IconCheck from '~icons/material-symbols/check-circle-outline';
 	import type { BudgetBucket } from '@savesphere/contracts';
 	import { bucketTotals, disciplineScore, permille } from '@savesphere/core';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import IconMove from '~icons/material-symbols/sync-alt';
 	import IconHistory from '~icons/material-symbols/history';
@@ -161,7 +161,7 @@
 			method="POST"
 			action="?/move"
 			class="space-y-4"
-			use:enhance={() => {
+			{@attach enhanced(() => {
 				moving = true;
 				return async ({ result, update }) => {
 					if (result.type === 'success') {
@@ -171,7 +171,7 @@
 					await update();
 					moving = false;
 				};
-			}}
+			})}
 		>
 			{#if moveError}<FormError message={moveErrors[moveError]()} />{/if}
 			<div class="grid gap-4 sm:grid-cols-2">
@@ -201,7 +201,7 @@
 					required
 					inputmode="decimal"
 					autocomplete="off"
-					use:amountInput={{ locale: data.locale, currency }}
+					{@attach amountInput({ locale: data.locale, currency })}
 					class="w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface tabular-nums focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container"
 				/>
 			</label>
@@ -296,8 +296,8 @@
 	<div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
 		<div class="space-y-6">
 			{#each BUCKETS as bucket (bucket)}
-				{@const items = envelopes.filter((e) => e.bucket === bucket)}
-				{@const meta = bucketMeta[bucket]}
+				{const items = $derived(envelopes.filter((e) => e.bucket === bucket))}
+				{const meta = $derived(bucketMeta[bucket])}
 				{#if items.length > 0}
 					<section class="card" aria-labelledby="bucket-{bucket}">
 						<header class="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -459,11 +459,10 @@
 								<form
 									method="POST"
 									action="?/undoMove"
-									use:enhance={() =>
-										async ({ result, update }) => {
-											if (result.type === 'success') toast(m.budgets_undone());
-											await update();
-										}}
+									{@attach enhanced(() => async ({ result, update }) => {
+										if (result.type === 'success') toast(m.budgets_undone());
+										await update();
+									})}
 								>
 									<input type="hidden" name="id" value={transfer.id} />
 									<button

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Account, DueRecurring } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { amountInput } from '#lib/amount-input.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import DatePicker from '#lib/components/ui/date-picker.svelte';
@@ -59,7 +59,7 @@
 <form
 	method="POST"
 	action="?/postDue"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ result, update }) => {
 			if (result.type === 'success') {
@@ -69,7 +69,7 @@
 			await update({ reset: false });
 			busy = false;
 		};
-	}}
+	})}
 	class={['space-y-3 rounded-2xl bg-surface-container-low p-3', className]}
 >
 	<input type="hidden" name="id" value={item.recurringId} />
@@ -79,7 +79,7 @@
 			<span class="text-label-lg">{m.due_amount()}</span>
 			<input
 				name="amount"
-				use:amountInput={{ locale, currency: item.currency }}
+				{@attach amountInput({ locale, currency: item.currency })}
 				inputmode="decimal"
 				required
 				value={formatMoney(item.amountMinor, item.currency, locale, { plain: true })}

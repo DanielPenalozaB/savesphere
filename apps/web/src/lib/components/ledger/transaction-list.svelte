@@ -6,7 +6,7 @@
 	import IconList from '~icons/material-symbols/list-alt-outline';
 	import { flip } from 'svelte/animate';
 	import { fade, fly } from 'svelte/transition';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { zonedDate } from '#lib/dates.ts';
@@ -138,11 +138,10 @@
 			<form
 				method="POST"
 				action={deleteAction}
-				use:enhance={() =>
-					async ({ result, update }) => {
-						if (result.type === 'success') toast(m.tx_deleted());
-						await update();
-					}}
+				{@attach enhanced(() => async ({ result, update }) => {
+					if (result.type === 'success') toast(m.tx_deleted());
+					await update();
+				})}
 			>
 				<input type="hidden" name="id" value={tx.id} />
 				<button

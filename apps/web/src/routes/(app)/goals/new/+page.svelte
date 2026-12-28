@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { amountInput } from '#lib/amount-input.ts';
 	import { SUPPORTED_CURRENCIES } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -38,14 +38,14 @@
 	<form
 		method="POST"
 		class="space-y-4"
-		use:enhance={() => {
+		{@attach enhanced(() => {
 			busy = true;
 			return async ({ result, update }) => {
 				if (result.type === 'redirect') toast(m.goal_created());
 				await update({ reset: false });
 				busy = false;
 			};
-		}}
+		})}
 	>
 		{#if form?.error}<FormError message={errors[form.error]()} />{/if}
 		<label class="block space-y-1">
@@ -63,7 +63,7 @@
 				<span class="text-label-lg">{m.goal_target()}</span>
 				<input
 					name="target"
-					use:amountInput={{ locale: data.locale }}
+					{@attach amountInput({ locale: data.locale })}
 					inputmode="decimal"
 					required
 					placeholder="0"

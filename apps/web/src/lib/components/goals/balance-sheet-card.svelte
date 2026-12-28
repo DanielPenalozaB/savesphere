@@ -32,8 +32,8 @@
 		</div>
 		<ul class="mt-4 space-y-2">
 			{#each sheet.accounts as account (account.id)}
-				{@const Icon = accountKindIcons[account.kind]}
-				{@const owed = isLiability(account) && account.balanceMinor < 0}
+				{const Icon = $derived(accountKindIcons[account.kind])}
+				{const owed = $derived(isLiability(account) && account.balanceMinor < 0)}
 				<li
 					class={[
 						'flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5',

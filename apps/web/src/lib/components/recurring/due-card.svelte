@@ -2,7 +2,8 @@
 	import type { Account, AutomaticRecord, Category, DueRecurring } from '@savesphere/contracts';
 	import IconAuto from '~icons/material-symbols/autorenew';
 	import IconPending from '~icons/material-symbols/pending-actions';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
 	import { categoryIcon } from '#lib/categories.ts';
@@ -100,7 +101,7 @@
 				}[form.error]
 			: null;
 
-	const submit: Parameters<typeof enhance>[1] = ({ action }) => {
+	const submit: SubmitFunction = ({ action }) => {
 		busy = true;
 		const skipped = action.search.includes('skipDue');
 		return async ({ result, update }) => {
@@ -120,8 +121,8 @@
 
 <!-- One date that came: record it (amount, account and date can change) or skip it. -->
 {#snippet dueRow(item: DueRecurring)}
-	{@const Icon = icons.get(item.categoryId) ?? categoryIcon(null)}
-	{@const error = errorFor(item)}
+	{const Icon = $derived(icons.get(item.categoryId) ?? categoryIcon(null))}
+	{const error = $derived(errorFor(item))}
 	<li class="py-3">
 		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 			<span
@@ -145,7 +146,7 @@
 			</span>
 			{#if recording !== key(item)}
 				<div class="flex w-full justify-end gap-1 sm:w-auto">
-					<form method="POST" action="?/skipDue" use:enhance={submit}>
+					<form method="POST" action="?/skipDue" {@attach enhanced(submit)}>
 						<input type="hidden" name="id" value={item.recurringId} />
 						<input type="hidden" name="dueOn" value={item.dueOn} />
 						<button

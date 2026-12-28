@@ -10,7 +10,7 @@
 	import IconUp from '~icons/material-symbols/arrow-upward';
 	import IconDown from '~icons/material-symbols/arrow-downward';
 	import IconPie from '~icons/material-symbols/donut-large';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -326,7 +326,7 @@
 						method="POST"
 						action={action('cushion')}
 						class="space-y-2"
-						use:enhance={() => {
+						{@attach enhanced(() => {
 							busy = true;
 							return async ({ result, update }) => {
 								if (result.type === 'success') {
@@ -336,13 +336,13 @@
 								await update({ reset: false });
 								busy = false;
 							};
-						}}
+						})}
 					>
 						<label class="block space-y-1">
 							<span class="text-label-md text-on-surface-variant">{m.planning_cushion()}</span>
 							<input
 								name="cushion"
-								use:amountInput={{ locale: data.locale, currency: p.currency }}
+								{@attach amountInput({ locale: data.locale, currency: p.currency })}
 								inputmode="decimal"
 								value={formatMoney(p.cushionMinor, p.currency, data.locale, { plain: true })}
 								class="w-full rounded-xl border-0 bg-surface-container-lowest px-3 py-2 text-body-lg tabular-nums focus:ring-2 focus:ring-primary-container"

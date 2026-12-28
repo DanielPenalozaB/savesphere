@@ -2,7 +2,7 @@
 	import IconMail from '~icons/material-symbols/mail-outline';
 	import IconPerson from '~icons/material-symbols/person-outline';
 	import { onMount } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { authErrorMessages } from '#lib/auth/messages.ts';
 	import AuthSubmit from '#lib/components/form/auth-submit.svelte';
@@ -39,13 +39,13 @@
 <form
 	method="POST"
 	class="mt-8 space-y-5"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ update }) => {
 			await update({ reset: false });
 			busy = false;
 		};
-	}}
+	})}
 >
 	{#if form?.error}<FormError message={authErrorMessages[form.error]()} />{/if}
 	<TextField

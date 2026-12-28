@@ -5,7 +5,7 @@
 	import IconEdit from '~icons/material-symbols/edit-outline';
 	import IconReceipt from '~icons/material-symbols/receipt-long-outline';
 	import IconWarning from '~icons/material-symbols/warning-outline';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
@@ -76,7 +76,7 @@
 <PageHeader title={m.payslip_title()} intro={m.payslip_intro()} />
 
 {#snippet check(netMinor: number)}
-	{@const difference = netMinor - deposit.amountMinor}
+	{const difference = $derived(netMinor - deposit.amountMinor)}
 	<div
 		class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low px-4 py-3"
 	>
@@ -127,14 +127,13 @@
 					<form
 						method="POST"
 						action="?/delete"
-						use:enhance={() =>
-							async ({ result, update }) => {
-								if (result.type === 'success') {
-									toast(m.payslip_deleted());
-									mode = 'empty';
-								}
-								await update();
-							}}
+						{@attach enhanced(() => async ({ result, update }) => {
+							if (result.type === 'success') {
+								toast(m.payslip_deleted());
+								mode = 'empty';
+							}
+							await update();
+						})}
 					>
 						<button
 							type="submit"
@@ -155,7 +154,7 @@
 		</header>
 
 		{#if data.payslip && mode === 'view'}
-			{@const p = data.payslip}
+			{const p = $derived(data.payslip)}
 			<div class="grid gap-6 sm:grid-cols-2">
 				{#each [['earning', m.payslip_earnings, p.earningsMinor, m.payslip_total_earnings], ['deduction', m.payslip_deductions, p.deductionsMinor, m.payslip_total_deductions]] as const as [kind, title, total, totalLabel] (kind)}
 					<div>
@@ -213,7 +212,7 @@
 				method="POST"
 				action="?/save"
 				class="space-y-5"
-				use:enhance={() => {
+				{@attach enhanced(() => {
 					busy = true;
 					return async ({ result, update }) => {
 						if (result.type === 'success') {
@@ -223,7 +222,7 @@
 						await update({ reset: false });
 						busy = false;
 					};
-				}}
+				})}
 			>
 				{#if form?.error}<FormError message={errors[form.error]()} />{/if}
 				{#if copied && data.copiedFrom}

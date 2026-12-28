@@ -7,7 +7,8 @@
 	import IconBlock from '~icons/material-symbols/block';
 	import IconClose from '~icons/material-symbols/close';
 	import { tick } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
+	import type { SubmitFunction } from '$app/forms';
 	import { amountInput } from '#lib/amount-input.ts';
 	import { categoryLabel, sortCategories } from '#lib/categories.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
@@ -63,7 +64,7 @@
 	}
 	/** Where the result shows in the dialog: beside the inputs, or under them on a phone. */
 	let resultBox = $state<HTMLElement | null>(null);
-	const submit: Parameters<typeof enhance>[1] = () => {
+	const submit: SubmitFunction = () => {
 		busy = true;
 		return async ({ result, update }) => {
 			await update({ reset: false });
@@ -171,7 +172,7 @@
 			required
 			inputmode="decimal"
 			autocomplete="off"
-			use:amountInput={{ locale, currency: account?.currency }}
+			{@attach amountInput({ locale, currency: account?.currency })}
 			value={values?.price ?? ''}
 			class={[inputClass, 'tabular-nums']}
 		/>
@@ -239,7 +240,7 @@
 <!-- The verdict, why, the payments and the budget envelope. -->
 {#snippet result()}
 	{#if simulation && values}
-		{@const verdict = verdicts[simulation.verdict]}
+		{const verdict = $derived(verdicts[simulation.verdict])}
 		<div class="space-y-4" aria-live="polite">
 			<span
 				class={[
@@ -310,7 +311,7 @@
 				{/if}
 			</div>
 			{#if envelope && categoryName && priceMinor !== null}
-				{@const left = envelope.limitMinor - envelope.spentMinor - priceMinor}
+				{const left = $derived(envelope.limitMinor - envelope.spentMinor - priceMinor)}
 				<p
 					class={[
 						'rounded-2xl px-4 py-3 text-body-md',
@@ -375,7 +376,7 @@
 		</button>
 	</div>
 	<div class={['grid gap-6', simulation && 'lg:grid-cols-2']}>
-		<form method="POST" {action} use:enhance={submit} class="space-y-4">
+		<form method="POST" {action} {@attach enhanced(submit)} class="space-y-4">
 			{#if error}<FormError message={errors[error]()} />{/if}
 			{@render mainFields()}
 			<div class="grid gap-4 sm:grid-cols-3">{@render moreFields()}</div>
