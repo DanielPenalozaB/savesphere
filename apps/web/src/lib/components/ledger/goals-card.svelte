@@ -44,7 +44,7 @@
 	{:else}
 		<ul class="space-y-4">
 			{#each goals.slice(0, 3) as goal, index (goal.id)}
-				{@const value = percent(goal)}
+				{const value = $derived(percent(goal))}
 				<li class="flex items-center gap-3">
 					<svg viewBox="0 0 48 48" class="size-14 shrink-0 -rotate-90" aria-hidden="true">
 						<circle

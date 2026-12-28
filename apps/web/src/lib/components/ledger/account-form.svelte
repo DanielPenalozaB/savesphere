@@ -2,7 +2,7 @@
 	import { amountInput } from '#lib/amount-input.ts';
 	import { page } from '$app/state';
 	import { SUPPORTED_CURRENCIES, type AccountKind } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { accountKindLabels } from '#lib/accounts.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
@@ -45,7 +45,7 @@
 	method="POST"
 	action={resolve('accounts/new')}
 	class="space-y-4"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ result, update }) => {
 			busy = false;
@@ -57,7 +57,7 @@
 			}
 			await update();
 		};
-	}}
+	})}
 >
 	{#if error}<FormError message={errors[error]()} />{/if}
 	<label class="block space-y-1">
@@ -87,7 +87,7 @@
 		<span class="text-label-lg">{m.account_opening()}</span>
 		<input
 			name="opening"
-			use:amountInput={{ locale: page.data.locale }}
+			{@attach amountInput({ locale: page.data.locale })}
 			inputmode="decimal"
 			placeholder="0"
 			class={inputClass}

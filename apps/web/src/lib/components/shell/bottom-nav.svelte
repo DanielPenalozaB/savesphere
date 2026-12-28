@@ -12,7 +12,7 @@
 </script>
 
 {#snippet link(item: NavItem)}
-	{@const active = isActive(item.href, page.url.pathname)}
+	{const active = $derived(isActive(item.href, page.url.pathname))}
 	<li>
 		<a
 			href={resolve(item.href)}

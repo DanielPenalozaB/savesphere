@@ -170,7 +170,7 @@
 					<div aria-hidden="true"></div>
 				{/each}
 				{#each grid.days as day (day.date)}
-					{@const past = day.date < today}
+					{const past = $derived(day.date < today)}
 					{#if day.list.length > 0}
 						<button
 							type="button"
@@ -193,7 +193,7 @@
 							<span class="text-label-lg tabular-nums">{day.day}</span>
 							<span class="flex flex-wrap justify-center gap-0.5">
 								{#each [...new Set(day.list.map((p) => p.debtId))] as id (id)}
-									{@const extra = day.list.some((p) => p.debtId === id && p.extra)}
+									{const extra = $derived(day.list.some((p) => p.debtId === id && p.extra))}
 									<span
 										class={[
 											'flex size-4 items-center justify-center rounded-full text-[0.625rem] leading-none font-semibold sm:size-5 sm:text-label-md',
@@ -315,7 +315,7 @@
 								</p>
 								<ul class="divide-y divide-surface-container">
 									{#each day.list as payment, index (index)}
-										{@const debt = debtOf(payment.debtId)}
+										{const debt = $derived(debtOf(payment.debtId))}
 										<li class="flex items-center gap-3 py-2">
 											<span
 												class={[

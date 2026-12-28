@@ -4,7 +4,7 @@
 	import IconEdit from '~icons/material-symbols/edit-outline';
 	import IconList from '~icons/material-symbols/list-alt-outline';
 	import IconWarning from '~icons/material-symbols/warning-outline';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import ItemLines from '#lib/components/ledger/item-lines.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
@@ -46,7 +46,7 @@
 <PageHeader title={m.items_detail()} intro={m.items_intro()} />
 
 {#snippet check(itemsMinor: number)}
-	{@const difference = itemsMinor - totalMinor}
+	{const difference = $derived(itemsMinor - totalMinor)}
 	<div
 		class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-container-low px-4 py-3"
 	>
@@ -92,14 +92,13 @@
 				<form
 					method="POST"
 					action="?/delete"
-					use:enhance={() =>
-						async ({ result, update }) => {
-							if (result.type === 'success') {
-								toast(m.items_deleted());
-								mode = 'empty';
-							}
-							await update();
-						}}
+					{@attach enhanced(() => async ({ result, update }) => {
+						if (result.type === 'success') {
+							toast(m.items_deleted());
+							mode = 'empty';
+						}
+						await update();
+					})}
 				>
 					<button
 						type="submit"
@@ -166,7 +165,7 @@
 			method="POST"
 			action="?/save"
 			class="space-y-5"
-			use:enhance={() => {
+			{@attach enhanced(() => {
 				busy = true;
 				return async ({ result, update }) => {
 					if (result.type === 'success') {
@@ -176,7 +175,7 @@
 					await update({ reset: false });
 					busy = false;
 				};
-			}}
+			})}
 		>
 			{#if form && 'error' in form && form.error}
 				<FormError message={errors[form.error]()} />

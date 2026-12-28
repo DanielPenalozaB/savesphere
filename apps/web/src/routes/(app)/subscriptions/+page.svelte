@@ -12,7 +12,7 @@
 	import IconRepeat from '~icons/material-symbols/event-repeat-outline';
 	import IconSubscription from '~icons/material-symbols/subscriptions-outline';
 	import IconWallet from '~icons/material-symbols/account-balance-wallet-outline';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import DueCard from '#lib/components/recurring/due-card.svelte';
 	import DueRecordForm from '#lib/components/recurring/due-record-form.svelte';
@@ -258,12 +258,13 @@
 
 			<ul class="space-y-3">
 				{#each visible as item (item.id)}
-					{@const Icon =
+					{const Icon = $derived(
 						item.kind === 'income'
 							? IconIncome
 							: item.isSubscription
 								? IconSubscription
-								: IconRepeat}
+								: IconRepeat
+					)}
 					<li class={['flex items-start gap-3 card', item.paused && 'opacity-60']}>
 						<span
 							class={[
@@ -342,7 +343,7 @@
 							>
 								<IconEdit class="size-5" aria-hidden="true" />
 							</a>
-							<form method="POST" action="?/pause" use:enhance={submit(m.recurring_updated)}>
+							<form method="POST" action="?/pause" {@attach enhanced(submit(m.recurring_updated))}>
 								<input type="hidden" name="id" value={item.id} />
 								<input type="hidden" name="paused" value={item.paused ? 'false' : 'true'} />
 								<button
@@ -363,7 +364,7 @@
 									{/if}
 								</button>
 							</form>
-							<form method="POST" action="?/delete" use:enhance={submit(m.recurring_deleted)}>
+							<form method="POST" action="?/delete" {@attach enhanced(submit(m.recurring_deleted))}>
 								<input type="hidden" name="id" value={item.id} />
 								<button
 									type="submit"
@@ -413,7 +414,7 @@
 					<!-- A timeline: one date and dot per day, that day's items beside it. -->
 					<ol>
 						{#each soonByDay as { date, entries }, index (date)}
-							{@const day = dayParts(date)}
+							{const day = $derived(dayParts(date))}
 							<li class="grid grid-cols-[2.5rem_0.75rem_minmax(0,1fr)] gap-x-3">
 								<span class="pt-0.5 pb-4 text-end leading-none">
 									<span class="block font-display text-title-sm tabular-nums">{day.day}</span>
@@ -432,7 +433,7 @@
 								</span>
 								<ul class="min-w-0 space-y-1.5 pb-4">
 									{#each entries as item (item.id)}
-										{@const early = earlyDue(item.id, date)}
+										{const early = $derived(earlyDue(item.id, date))}
 										<li>
 											<Tooltip
 												text={m.recurring_paid_from({

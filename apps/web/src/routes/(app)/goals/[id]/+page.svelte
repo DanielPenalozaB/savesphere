@@ -2,7 +2,7 @@
 	import { amountInput } from '#lib/amount-input.ts';
 	import IconBack from '~icons/material-symbols/arrow-back';
 	import type { GoalStatus } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
@@ -161,7 +161,7 @@
 			method="POST"
 			action="?/money"
 			class="space-y-4"
-			use:enhance={submit('money', m.goal_money_saved, true)}
+			{@attach enhanced(submit('money', m.goal_money_saved, true))}
 		>
 			{#if moneyError}<FormError message={moneyError} />{/if}
 			<fieldset class="grid grid-cols-2 gap-2 rounded-2xl bg-surface-container-low p-1">
@@ -184,7 +184,7 @@
 				<span class="text-label-lg">{m.goal_detail_amount()}</span>
 				<input
 					name="amount"
-					use:amountInput={{ locale: data.locale, currency: goal.currency }}
+					{@attach amountInput({ locale: data.locale, currency: goal.currency })}
 					inputmode="decimal"
 					required
 					placeholder="0"
@@ -228,7 +228,7 @@
 				method="POST"
 				action="?/update"
 				class="space-y-4"
-				use:enhance={submit('update', m.goal_updated)}
+				{@attach enhanced(submit('update', m.goal_updated))}
 			>
 				{#if updateError}<FormError message={updateError} />{/if}
 				<label class="block space-y-1">
@@ -239,7 +239,7 @@
 					<span class="text-label-lg">{m.goal_target()} ({goal.currency})</span>
 					<input
 						name="target"
-						use:amountInput={{ locale: data.locale, currency: goal.currency }}
+						{@attach amountInput({ locale: data.locale, currency: goal.currency })}
 						inputmode="decimal"
 						required
 						value={targetInput}
@@ -283,7 +283,7 @@
 				method="POST"
 				action="?/status"
 				class="flex flex-wrap gap-2"
-				use:enhance={submit('status', m.goal_updated)}
+				{@attach enhanced(submit('status', m.goal_updated))}
 			>
 				{#each transitions[goal.status] as { to, label } (to)}
 					<button

@@ -1,4 +1,5 @@
 import { minorUnitOf } from '@savesphere/contracts';
+import type { Attachment } from 'svelte/attachments';
 
 interface Separators {
 	group: string;
@@ -70,31 +71,24 @@ export function formatAmountInput(
 }
 
 /**
- * Svelte action for amount fields: `<input use:amountInput={{ locale, currency }} />`. Formats as
+ * Attachment for amount fields: `<input {@attach amountInput({ locale, currency })} />`. Formats as
  * the user types or pastes, before any other listener reads the value.
  */
-export function amountInput(
-	input: HTMLInputElement,
-	options: { locale: string; currency?: string }
-) {
-	let current = options;
-	const apply = () => {
-		const decimals = current.currency ? minorUnitOf(current.currency) : 2;
-		const caret = input.selectionStart ?? input.value.length;
-		const { text, caret: next } = formatAmountInput(input.value, caret, current.locale, decimals);
-		if (text === input.value) return;
-		input.value = text;
-		if (document.activeElement === input) input.setSelectionRange(next, next);
-	};
-	input.addEventListener('input', apply, { capture: true });
-	apply();
-	return {
-		update(next: { locale: string; currency?: string }) {
-			current = next;
-			apply();
-		},
-		destroy() {
-			input.removeEventListener('input', apply, { capture: true });
-		}
+export function amountInput(options: {
+	locale: string;
+	currency?: string;
+}): Attachment<HTMLInputElement> {
+	return (input) => {
+		const apply = () => {
+			const decimals = options.currency ? minorUnitOf(options.currency) : 2;
+			const caret = input.selectionStart ?? input.value.length;
+			const { text, caret: next } = formatAmountInput(input.value, caret, options.locale, decimals);
+			if (text === input.value) return;
+			input.value = text;
+			if (document.activeElement === input) input.setSelectionRange(next, next);
+		};
+		input.addEventListener('input', apply, { capture: true });
+		apply();
+		return () => input.removeEventListener('input', apply, { capture: true });
 	};
 }
