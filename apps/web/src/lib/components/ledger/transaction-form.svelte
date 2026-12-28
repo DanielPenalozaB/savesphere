@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { amountInput } from '#lib/amount-input.ts';
 	import type { Account, Category, Payslip } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { categoryIcon, categoryLabel, sortCategories } from '#lib/categories.ts';
 	import { page } from '$app/state';
@@ -167,7 +167,7 @@
 	method="POST"
 	{action}
 	class="space-y-5"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ result, update }) => {
 			busy = false;
@@ -181,7 +181,7 @@
 			}
 			await update();
 		};
-	}}
+	})}
 >
 	<input type="hidden" name="clientRef" value={clientRef} />
 	{#if error}<FormError message={errors[error]()} />{/if}
@@ -219,7 +219,7 @@
 			{:else}
 				<input
 					name="amount"
-					use:amountInput={{ locale: page.data.locale, currency: account?.currency }}
+					{@attach amountInput({ locale: page.data.locale, currency: account?.currency })}
 					autofocus
 					inputmode="decimal"
 					autocomplete="off"
@@ -267,7 +267,7 @@
 				<span class="text-label-lg">{m.tx_amount_received()} ({toAccount?.currency})</span>
 				<input
 					name="amountReceived"
-					use:amountInput={{ locale: page.data.locale, currency: toAccount?.currency }}
+					{@attach amountInput({ locale: page.data.locale, currency: toAccount?.currency })}
 					inputmode="decimal"
 					required
 					value={initial?.amountReceived ?? ''}
@@ -283,7 +283,7 @@
 			<legend class="mb-2 text-label-lg">{m.tx_category()}</legend>
 			<div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
 				{#each visibleCategories as category (category.id)}
-					{@const Icon = categoryIcon(category.icon)}
+					{const Icon = $derived(categoryIcon(category.icon))}
 					<label
 						class="flex cursor-pointer flex-col items-center gap-1 rounded-2xl bg-surface-container-low px-2 py-3 text-center text-label-md text-on-surface-variant transition hover:bg-surface-container has-checked:bg-primary-fixed has-checked:text-on-primary-fixed-variant has-checked:ring-2 has-checked:ring-primary-container"
 					>

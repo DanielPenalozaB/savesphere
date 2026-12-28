@@ -141,7 +141,7 @@
 				class="flex shrink-0 gap-0.5 rounded-xl bg-surface-container-low p-1"
 			>
 				{#each kinds as kind (kind.value)}
-					{@const active = data.filters.kind === kind.value}
+					{const active = $derived(data.filters.kind === kind.value)}
 					<a
 						href={activityHref({ kind: kind.value, cursor: null })}
 						aria-current={active ? 'true' : undefined}

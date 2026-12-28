@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { amountInput } from '#lib/amount-input.ts';
 	import { SUPPORTED_CURRENCIES, type BudgetBucket } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { BUCKETS, suggestedBucket } from '#lib/budgets.ts';
 	import { categoryIcon, categoryLabel, sortCategories } from '#lib/categories.ts';
@@ -58,14 +58,14 @@
 <form
 	method="POST"
 	class="max-w-3xl space-y-6"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ result, update }) => {
 			if (result.type === 'redirect') toast(m.budgets_saved());
 			await update({ reset: false });
 			busy = false;
 		};
-	}}
+	})}
 >
 	{#if errorMessage}<FormError message={errorMessage} />{/if}
 	<div class="grid gap-4 card sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -96,9 +96,9 @@
 		<fieldset aria-labelledby="envelopes-heading">
 			<ul class="divide-y divide-outline-variant/40">
 				{#each expense as category (category.id)}
-					{@const Icon = categoryIcon(category.icon)}
-					{@const limit = limits.get(category.id)}
-					{@const label = categoryLabel(category)}
+					{const Icon = $derived(categoryIcon(category.icon))}
+					{const limit = $derived(limits.get(category.id))}
+					{const label = $derived(categoryLabel(category))}
 					<li
 						class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
 					>
@@ -108,7 +108,7 @@
 						</span>
 						<input
 							name="limit:{category.id}"
-							use:amountInput={{ locale: data.locale, currency }}
+							{@attach amountInput({ locale: data.locale, currency })}
 							inputmode="decimal"
 							placeholder="0"
 							aria-label={m.budgets_form_limit_label({ category: label })}

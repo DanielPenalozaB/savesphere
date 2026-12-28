@@ -36,7 +36,7 @@
 	{:else}
 		<ul class="space-y-1">
 			{#each goals as goal, index (goal.id)}
-				{@const value = percent(goal)}
+				{const value = $derived(percent(goal))}
 				<li class="rounded-2xl bg-surface-container-lowest p-2 shadow-sm">
 					<div class="mb-1 flex items-center justify-between gap-2">
 						<span class="flex min-w-0 items-center gap-1 text-label-md text-on-surface">

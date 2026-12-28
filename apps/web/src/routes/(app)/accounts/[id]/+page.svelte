@@ -8,7 +8,7 @@
 	import IconUndo from '~icons/material-symbols/undo';
 	import IconCancel from '~icons/material-symbols/do-not-disturb-on-outline';
 	import IconWarning from '~icons/material-symbols/warning-outline';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { accountKindIcons, accountKindLabels } from '#lib/accounts.ts';
 	import {
@@ -188,7 +188,7 @@
 				method="POST"
 				action="?/terms"
 				class="space-y-4"
-				use:enhance={submit('terms', m.account_terms_saved)}
+				{@attach enhanced(submit('terms', m.account_terms_saved))}
 			>
 				{#if termsError}<FormError message={termsError} />{/if}
 				{#if fields.has('institution')}
@@ -235,7 +235,7 @@
 						<span class="text-label-lg">{m.account_terms_credit_limit()} ({account.currency})</span>
 						<input
 							name="creditLimit"
-							use:amountInput={{ locale: data.locale, currency: account.currency }}
+							{@attach amountInput({ locale: data.locale, currency: account.currency })}
 							inputmode="decimal"
 							value={plain(terms?.creditLimitMinor)}
 							class={inputClass}
@@ -247,7 +247,7 @@
 						<span class="text-label-lg">{m.account_terms_principal()} ({account.currency})</span>
 						<input
 							name="originalPrincipal"
-							use:amountInput={{ locale: data.locale, currency: account.currency }}
+							{@attach amountInput({ locale: data.locale, currency: account.currency })}
 							inputmode="decimal"
 							value={plain(terms?.originalPrincipalMinor)}
 							class={inputClass}
@@ -283,7 +283,7 @@
 						</span>
 						<input
 							name="minimumPayment"
-							use:amountInput={{ locale: data.locale, currency: account.currency }}
+							{@attach amountInput({ locale: data.locale, currency: account.currency })}
 							inputmode="decimal"
 							value={plain(terms?.minimumPaymentMinor)}
 							class={inputClass}
@@ -412,7 +412,7 @@
 							<form
 								method="POST"
 								action="?/toggleCharge"
-								use:enhance={submit('toggle', m.account_charge_updated)}
+								{@attach enhanced(submit('toggle', m.account_charge_updated))}
 							>
 								<input type="hidden" name="chargeId" value={charge.id} />
 								<input type="hidden" name="cancel" value={charge.cancelledOn ? 'false' : 'true'} />
@@ -437,7 +437,7 @@
 							<form
 								method="POST"
 								action="?/deleteCharge"
-								use:enhance={submit('delete', m.account_charge_deleted)}
+								{@attach enhanced(submit('delete', m.account_charge_deleted))}
 							>
 								<input type="hidden" name="chargeId" value={charge.id} />
 								<button
@@ -460,7 +460,7 @@
 				method="POST"
 				action="?/addCharge"
 				class="space-y-4"
-				use:enhance={submit('charge', m.account_charge_added, true)}
+				{@attach enhanced(submit('charge', m.account_charge_added, true))}
 			>
 				{#if chargeError}<FormError message={chargeError} />{/if}
 				<label class="block space-y-1">
@@ -488,7 +488,7 @@
 						<span class="text-label-lg">{m.account_charge_amount()}</span>
 						<input
 							name="amount"
-							use:amountInput={{ locale: data.locale, currency: account.currency }}
+							{@attach amountInput({ locale: data.locale, currency: account.currency })}
 							inputmode="decimal"
 							required
 							placeholder="0"
@@ -520,7 +520,7 @@
 			method="POST"
 			action="?/account"
 			class="space-y-4"
-			use:enhance={submit('account', m.account_edit_saved)}
+			{@attach enhanced(submit('account', m.account_edit_saved))}
 		>
 			{#if accountError}<FormError message={accountError} />{/if}
 			<label class="block space-y-1">
@@ -565,7 +565,7 @@
 			method="POST"
 			action="?/adjust"
 			class="space-y-4"
-			use:enhance={submit('adjust', m.account_adjust_saved, true)}
+			{@attach enhanced(submit('adjust', m.account_adjust_saved, true))}
 		>
 			{#if adjustError}<FormError message={adjustError} />{/if}
 			<label class="block space-y-1">
@@ -574,7 +574,7 @@
 				</span>
 				<input
 					name="balance"
-					use:amountInput={{ locale: data.locale, currency: account.currency }}
+					{@attach amountInput({ locale: data.locale, currency: account.currency })}
 					inputmode="decimal"
 					required
 					placeholder="0"

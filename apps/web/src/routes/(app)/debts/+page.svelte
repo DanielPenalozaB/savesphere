@@ -12,7 +12,7 @@
 	import IconInfo from '~icons/material-symbols/info-outline';
 	import IconRepeat from '~icons/material-symbols/autorenew';
 	import { tick } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { resolve } from '$app/paths';
 	import { amountInput } from '#lib/amount-input.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
@@ -180,7 +180,7 @@
 			<div class="h-full rounded-full bg-tertiary transition-all" style:width="{overallPct}%"></div>
 		</div>
 		{#if nextExtra}
-			{@const debt = plan.debts.find((d) => d.id === nextExtra.debtId)}
+			{const debt = $derived(plan.debts.find((d) => d.id === nextExtra.debtId))}
 			<div
 				class="mt-4 flex flex-col gap-3 rounded-2xl bg-primary-fixed px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
 			>
@@ -240,7 +240,7 @@
 						</div>
 						<div class="flex shrink-0 gap-1">
 							{#each [['up', IconUp, m.debts_move_up, index === 0], ['down', IconDown, m.debts_move_down, index === owing.length - 1]] as const as [direction, Icon, label, disabled] (direction)}
-								<form method="POST" action="?/move" use:enhance>
+								<form method="POST" action="?/move" {@attach enhanced()}>
 									<input type="hidden" name="id" value={debt.id} />
 									<input type="hidden" name="direction" value={direction} />
 									<button
@@ -466,11 +466,10 @@
 	method="POST"
 	action="?/cover"
 	hidden
-	use:enhance={() =>
-		async ({ result, update }) => {
-			if (result.type === 'success') toast(m.debts_covered_toast());
-			await update();
-		}}
+	{@attach enhanced(() => async ({ result, update }) => {
+		if (result.type === 'success') toast(m.debts_covered_toast());
+		await update();
+	})}
 >
 	<input type="hidden" name="id" value={coverId} />
 	<input type="hidden" name="covered" value={coverValue} />
@@ -505,7 +504,7 @@
 		method="POST"
 		action="?/pay"
 		class="space-y-4"
-		use:enhance={() => {
+		{@attach enhanced(() => {
 			busy = true;
 			return async ({ result, update }) => {
 				if (result.type === 'success') {
@@ -515,7 +514,7 @@
 				await update();
 				busy = false;
 			};
-		}}
+		})}
 	>
 		{#if payError}<FormError message={payErrors[payError]()} />{/if}
 		<input type="hidden" name="debtId" value={payDebt?.id ?? ''} />
@@ -532,7 +531,7 @@
 					inputmode="decimal"
 					autocomplete="off"
 					bind:value={payAmount}
-					use:amountInput={{ locale: data.locale, currency: plan.currency }}
+					{@attach amountInput({ locale: data.locale, currency: plan.currency })}
 					class="w-full rounded-2xl border-0 bg-surface-container-low px-4 py-3 text-body-lg text-on-surface tabular-nums focus:bg-surface-container-lowest focus:ring-2 focus:ring-primary-container"
 				/>
 			</label>

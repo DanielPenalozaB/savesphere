@@ -82,7 +82,7 @@
 					<input
 						name="{kind}_amount"
 						bind:value={row.amount}
-						use:amountInput={{ locale, currency }}
+						{@attach amountInput({ locale, currency })}
 						inputmode="decimal"
 						autocomplete="off"
 						aria-label={m.payslip_amount()}

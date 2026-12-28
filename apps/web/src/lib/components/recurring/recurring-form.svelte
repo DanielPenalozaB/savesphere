@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { amountInput } from '#lib/amount-input.ts';
 	import type { Account, Category, RecurringItem, RecurringKind } from '@savesphere/contracts';
-	import { enhance } from '$app/forms';
+	import { enhanced } from '#lib/enhance.ts';
 	import { categoryLabel, sortCategories } from '#lib/categories.ts';
 	import FormError from '#lib/components/form/form-error.svelte';
 	import Spinner from '#lib/components/spinner.svelte';
@@ -121,14 +121,14 @@
 <form
 	method="POST"
 	class="space-y-4"
-	use:enhance={() => {
+	{@attach enhanced(() => {
 		busy = true;
 		return async ({ result, update }) => {
 			if (result.type === 'redirect') toast(savedMessage);
 			await update({ reset: false });
 			busy = false;
 		};
-	}}
+	})}
 >
 	{#if error}<FormError message={errors[error]()} />{/if}
 
@@ -169,7 +169,7 @@
 			<span class="text-label-lg">{m.recurring_amount()}</span>
 			<input
 				name="amount"
-				use:amountInput={{ locale, currency: item?.currency }}
+				{@attach amountInput({ locale, currency: item?.currency })}
 				inputmode="decimal"
 				required
 				placeholder="0"
