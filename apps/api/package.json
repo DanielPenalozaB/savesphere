@@ -24,7 +24,7 @@
 		"@savesphere/contracts": "workspace:*",
 		"@savesphere/core": "workspace:*",
 		"@savesphere/db": "workspace:*",
-		"ai": "^7.1.15",
+		"ai": "^7.1.20",
 		"better-auth": "^1.7.31",
 		"drizzle-orm": "^0.45.4",
 		"express": "^5.3.0",
@@ -33,10 +33,10 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@nestjs/cli": "^12.0.15",
+		"@nestjs/cli": "^12.1.0",
 		"@nestjs/testing": "^12.7.3",
 		"@swc/core": "^1.16.31",
-		"@testcontainers/postgresql": "^12.2.3",
+		"@testcontainers/postgresql": "^12.2.4",
 		"@types/express": "^5.0.3",
 		"@types/node": "^24",
 		"@types/supertest": "^7.2.0",
